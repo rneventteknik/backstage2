@@ -354,13 +354,21 @@ export const addHeadingEntry = (
     addListHeading(entity, list.id);
 };
 
+export type EquipmentListEntryToImport = Omit<EquipmentListEntry, 'id' | 'created' | 'updated' | 'sortIndex'>;
+
+// sortIndex is the item's position in the source list and is only used to order the imported entries and headings
+// relative to each other. Entries inside a heading are imported in array order.
+export type TopLevelEquipmentListEntryToImport = EquipmentListEntryToImport & { sortIndex: number };
+export type EquipmentListHeadingToImport = {
+    name: string;
+    description: string;
+    sortIndex: number;
+    listEntries: EquipmentListEntryToImport[];
+};
+
 export const importEquipmentEntries = (
-    equipmentListEntries: Omit<EquipmentListEntry, 'id' | 'created' | 'updated' | 'sortIndex'>[],
-    equipmentListHeadings: {
-        name: string;
-        description: string;
-        listEntries: Omit<EquipmentListEntry, 'id' | 'created' | 'updated' | 'sortIndex'>[];
-    }[],
+    equipmentListEntries: TopLevelEquipmentListEntryToImport[],
+    equipmentListHeadings: EquipmentListHeadingToImport[],
     list: EquipmentList,
     addListEntriesAndHeadings: (
         entries: EquipmentListEntry[],
@@ -372,7 +380,7 @@ export const importEquipmentEntries = (
     let nextHeadingId = getNextEquipmentListHeadingEntryId(list);
     let nextSortIndex = getNextSortIndex(getEntitiesToDisplay(list));
 
-    const mapEntry = (x: Omit<EquipmentListEntry, 'id' | 'created' | 'updated' | 'sortIndex'>) => {
+    const mapEntry = (x: EquipmentListEntryToImport) => {
         const entity: EquipmentListEntry = {
             id: nextEntryId,
             sortIndex: nextSortIndex,
@@ -400,11 +408,7 @@ export const importEquipmentEntries = (
         return entity;
     };
 
-    const mapHeading = (x: {
-        name: string;
-        description: string;
-        listEntries: Omit<EquipmentListEntry, 'id' | 'created' | 'updated' | 'sortIndex'>[];
-    }) => {
+    const mapHeading = (x: EquipmentListHeadingToImport) => {
         const entity: EquipmentListHeading = {
             id: nextHeadingId,
             sortIndex: nextSortIndex,
@@ -421,8 +425,20 @@ export const importEquipmentEntries = (
         return entity;
     };
 
-    const equipmentListEntriesToImport: EquipmentListEntry[] = equipmentListEntries.map(mapEntry);
-    const equipmentListHeadingsToImport: EquipmentListHeading[] = equipmentListHeadings.map(mapHeading);
+    const itemsInSourceOrder = [
+        ...equipmentListEntries.map((entry) => ({ sortIndex: entry.sortIndex, entry })),
+        ...equipmentListHeadings.map((heading) => ({ sortIndex: heading.sortIndex, heading })),
+    ].sort((a, b) => a.sortIndex - b.sortIndex);
+
+    const equipmentListEntriesToImport: EquipmentListEntry[] = [];
+    const equipmentListHeadingsToImport: EquipmentListHeading[] = [];
+    itemsInSourceOrder.forEach((item) => {
+        if ('entry' in item) {
+            equipmentListEntriesToImport.push(mapEntry(item.entry));
+        } else {
+            equipmentListHeadingsToImport.push(mapHeading(item.heading));
+        }
+    });
 
     addListEntriesAndHeadings(equipmentListEntriesToImport, equipmentListHeadingsToImport, list.id);
 };

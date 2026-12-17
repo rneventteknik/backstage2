@@ -14,19 +14,18 @@ import { Booking, Equipment } from '../../../models/interfaces';
 import { PricePlan } from '../../../models/enums/PricePlan';
 import { TableConfiguration, TableDisplay } from '../../TableDisplay';
 import { Language } from '../../../models/enums/Language';
-import { getDefaultSelectedPrice, getEquipmentListEntryPrices } from '../../../lib/equipmentListUtils';
+import {
+    EquipmentListEntryToImport,
+    EquipmentListHeadingToImport,
+    getDefaultSelectedPrice,
+    getEquipmentListEntryPrices,
+    TopLevelEquipmentListEntryToImport,
+} from '../../../lib/equipmentListUtils';
 
 type Props = {
     show: boolean;
     onHide: () => void;
-    onImport: (
-        listEntries: Omit<EquipmentListEntry, 'id' | 'created' | 'updated' | 'sortIndex'>[],
-        listHeadings: {
-            name: string;
-            description: string;
-            listEntries: Omit<EquipmentListEntry, 'id' | 'created' | 'updated' | 'sortIndex'>[];
-        }[],
-    ) => void;
+    onImport: (listEntries: TopLevelEquipmentListEntryToImport[], listHeadings: EquipmentListHeadingToImport[]) => void;
     pricePlan: PricePlan;
     language: Language | undefined;
 };
@@ -97,7 +96,7 @@ const CopyEquipmentListEntriesModal: React.FC<Props> = ({ show, onHide, onImport
     };
 
     const mapEquipmentListEntry = (x: EquipmentListEntry) => {
-        const entry: Omit<EquipmentListEntry, 'id' | 'created' | 'updated' | 'sortIndex'> = {
+        const entry: EquipmentListEntryToImport = {
             equipmentId: x.equipmentId,
             equipment: x.equipment,
             equipmentPrice: x.equipmentPrice,
@@ -142,24 +141,17 @@ const CopyEquipmentListEntriesModal: React.FC<Props> = ({ show, onHide, onImport
         return entry;
     };
 
-    const mapEquipmentListHeading = (x: EquipmentListHeading) => {
-        const heading: {
-            name: string;
-            description: string;
-            listEntries: Omit<EquipmentListEntry, 'id' | 'created' | 'updated' | 'sortIndex'>[];
-        } = {
-            name: x.name,
-            description: x.description,
-            listEntries: x.listEntries.map((entry) => mapEquipmentListEntry(entry)),
-        };
-
-        return heading;
-    };
+    const mapEquipmentListHeading = (x: EquipmentListHeading): EquipmentListHeadingToImport => ({
+        name: x.name,
+        description: x.description,
+        sortIndex: x.sortIndex,
+        listEntries: getSortedList(x.listEntries).map((entry) => mapEquipmentListEntry(entry)),
+    });
 
     const importEquipment = () => {
         const listEntries = getSortedList(selectedEquipmentList?.listEntries ?? [])
             .filter((x) => selectedEquipmentListEntryIds.some((id) => x.id === id))
-            .map(mapEquipmentListEntry);
+            .map((x) => ({ ...mapEquipmentListEntry(x), sortIndex: x.sortIndex }));
 
         const listHeadings = getSortedList(selectedEquipmentList?.listHeadings ?? [])
             .filter((x) => selectedEquipmentListHeadingIds.some((id) => x.id === id))
