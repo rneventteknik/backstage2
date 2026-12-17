@@ -4,7 +4,7 @@ import { fetchSettings } from '../../../lib/db-access/setting';
 import { withSessionContext } from '../../../lib/sessionContext';
 import { getGlobalSetting } from '../../../lib/utils';
 import { CalendarResult } from '../../../models/misc/CalendarResult';
-import { getCalendarEvents } from '../../../lib/calenderUtils';
+import { getCalendarEvents, getCalendarEventsPast } from '../../../lib/calenderUtils';
 
 const filterCalendarEvents = async (events: CalendarResult[] | null) => {
     if (!events) {
@@ -34,7 +34,7 @@ const filterCalendarEvents = async (events: CalendarResult[] | null) => {
 const handler = withSessionContext(async (req: NextApiRequest, res: NextApiResponse): Promise<void> => {
     switch (req.method) {
         case 'GET':
-            await getCalendarEvents()
+            await (req.query?.t == 'past' ? getCalendarEventsPast() : getCalendarEvents())
                 .then(filterCalendarEvents)
                 .then((result) => res.status(200).json(result))
                 .catch((error) => respondWithCustomErrorMessage(res, error.message));

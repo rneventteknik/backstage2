@@ -94,3 +94,31 @@ export const getCalendarEvents = async () => {
         })
         .then((x) => mapCalendarResponse(x, nameTagBlackList));
 };
+
+export const getCalendarEventsPast = async () => {
+    const nameTagBlackList: string[] = await getNameTagBlacklist();
+
+    const timeMin = new Date(new Date().getTime() - 1000 * 60 * 60 * 24 * 30); // 30 days
+
+    const items: calendar_v3.Schema$Event[] = [];
+    let pageToken: string | undefined;
+    let lastRes;
+
+    do {
+        lastRes = await calendarClient.events.list({
+            calendarId: process.env.CALENDAR_ID,
+            timeMin: timeMin.toISOString(),
+            timeMax: new Date().toISOString(),
+            maxResults: 2500, // API max per page
+            singleEvents: true,
+            orderBy: 'startTime',
+            pageToken,
+        });
+        items.push(...(lastRes.data.items ?? []));
+        pageToken = lastRes.data.nextPageToken ?? undefined;
+    } while (pageToken);
+
+    const latestFirst = items.slice(-135).reverse();
+
+    return mapCalendarResponse({ ...lastRes, data: { ...lastRes.data, items: latestFirst } }, nameTagBlackList);
+};
