@@ -11,7 +11,7 @@ import { RentalStatus } from '../models/enums/RentalStatus';
 import { BookingViewModel, Equipment, TimeReport } from '../models/interfaces';
 import { EquipmentList } from '../models/interfaces/EquipmentList';
 import { Language } from '../models/enums/Language';
-import { getEquipmentOutDatetime, getEquipmentInDatetime, addDays, addHours } from './datetimeUtils';
+import { getEquipmentOutDatetime, getEquipmentInDatetime, addDays, addHours, getDateParts } from './datetimeUtils';
 import { KeyValue } from '../models/interfaces/KeyValue';
 import type { NextApiRequest } from 'next';
 import type { BookingPagination } from './db-access/booking';
@@ -453,8 +453,8 @@ export const getOperationalYear = (date?: Date | null, shortOutput = false) => {
         return 'N/A';
     }
 
-    const year = date.getFullYear();
-    const earliestOperationalYearPart = date.getMonth() < 6 ? year - 1 : year;
+    const { year, month } = getDateParts(date);
+    const earliestOperationalYearPart = month < 7 ? year - 1 : year;
 
     return shortOutput
         ? formatShortOperationalYear(earliestOperationalYearPart)

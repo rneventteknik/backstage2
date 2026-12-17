@@ -4,7 +4,7 @@ import React, { ReactNode, useState } from 'react';
 import { Button, Card, Form, OverlayTrigger, Tooltip } from 'react-bootstrap';
 import Skeleton from 'react-loading-skeleton';
 import useSwr from 'swr';
-import { addDays, formatDate, formatWeekDay, getWeekNumber } from '../../lib/datetimeUtils';
+import { addDays, formatDate, formatWeekDay, getWeekNumber, startOfWeek } from '../../lib/datetimeUtils';
 import { bookingsFetcher } from '../../lib/fetchers';
 import { getMaximumNumberOfUnitUsedByBookings } from '../../lib/equipmentConflicts';
 import { getMaximumNumberOfUnitUsed } from '../../lib/utils';
@@ -18,9 +18,7 @@ type Props = {
 };
 
 const EquipmentCalendar: React.FC<Props> = ({ equipment }: Props) => {
-    const thisWeek = new Date();
-    thisWeek.setHours(0, 0, 0, 0); // Reset time part
-    thisWeek.setDate(thisWeek.getDate() - ((thisWeek.getDay() + 6) % 7)); // Go to last Monday
+    const thisWeek = startOfWeek(new Date()); // Last Monday at 00:00
 
     // Calculate next week and some more weeks for the dropdown
     const moreWeeks = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((x) => addDays(thisWeek, 7 * x));

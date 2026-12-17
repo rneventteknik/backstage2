@@ -21,7 +21,7 @@ import { useNotifications } from '../../lib/useNotifications';
 import { Role } from '../../models/enums/Role';
 import { faSave } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { addDays, toDatetimeOrUndefined } from '../../lib/datetimeUtils';
+import { addDays, parseDatetimeOrUndefined, toDatetimeOrUndefined } from '../../lib/datetimeUtils';
 import CustomerSearch from '../../components/CustomerSearch';
 import { Customer } from '../../models/interfaces/Customer';
 import { BookingType } from '../../models/enums/BookingType';
@@ -87,13 +87,13 @@ const BookingPage: React.FC<Props> = ({ user: currentUser, globalSettings }: Pro
             // Some bookings have time, some only have dates. This code tries to detect the ones with only date and sets default times.
             const dateWithoutTimeRegEx = /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/;
             if (calendarBooking.start && calendarBooking.start.match(dateWithoutTimeRegEx)) {
-                setStartDate(toDatetimeOrUndefined(calendarBooking.start + 'T00:00')?.toISOString());
+                setStartDate(parseDatetimeOrUndefined(calendarBooking.start + 'T00:00')?.toISOString());
             } else {
                 setStartDate(toDatetimeOrUndefined(calendarBooking.start)?.toISOString());
             }
 
             if (calendarBooking.end && calendarBooking.end.length <= 10) {
-                setEndDate(addDays(toDatetimeOrUndefined(calendarBooking.end + 'T00:00'), 1)?.toISOString());
+                setEndDate(addDays(parseDatetimeOrUndefined(calendarBooking.end + 'T00:00'), 1)?.toISOString());
             } else {
                 setEndDate(toDatetimeOrUndefined(calendarBooking.end)?.toISOString());
             }

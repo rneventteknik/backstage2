@@ -11,6 +11,7 @@ import TableStyleLink from '../utils/TableStyleLink';
 import { getTextResource } from '../../document-templates/useTextResources';
 import { getTextResourcesFromGlobalSettings } from '../../document-templates/utils';
 import currency from 'currency.js';
+import { getDateParts } from '../../lib/datetimeUtils';
 
 type Props = {
     bookings: BookingViewModel[];
@@ -316,7 +317,10 @@ const getAccountsForInvoiceRows = (invoiceRows: PricedInvoiceRowWithBooking[]): 
 };
 
 const getAccountSumForMonth = (invoiceRows: PricedInvoiceRowWithBooking[], month: number) => {
-    const invoiceRowsForMonth = invoiceRows.filter((x) => x.booking.usageStartDatetime?.getMonth() === month);
+    const invoiceRowsForMonth = invoiceRows.filter(
+        (x) =>
+            (x.booking.usageStartDatetime ? getDateParts(x.booking.usageStartDatetime).month - 1 : undefined) === month,
+    );
 
     return {
         sum: invoiceRowsForMonth.map((x) => x.rowPrice).reduce((a, b) => a.add(b), currency(0)),

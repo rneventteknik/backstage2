@@ -2,7 +2,7 @@ import React, { FormEvent, useEffect, useState } from 'react';
 import { Button, Card, Col, Form, Modal, Row } from 'react-bootstrap';
 import { EquipmentList } from '../../../models/interfaces/EquipmentList';
 import RequiredIndicator from '../../utils/RequiredIndicator';
-import { formatDatetime, formatDatetimeForForm, getFormattedInterval } from '../../../lib/datetimeUtils';
+import { formatDatetime, formatDatetimeForForm, getFormattedInterval, parseDatetime } from '../../../lib/datetimeUtils';
 import useSwr from 'swr';
 import { CalendarResult } from '../../../models/misc/CalendarResult';
 import { getResponseContentOrError } from '../../../lib/utils';
@@ -57,8 +57,10 @@ const EditEquipmentListDatesModal: React.FC<Props> = ({
                 .then((calenderResults) =>
                     calenderResults.map((calenderResult) => ({
                         ...calenderResult,
-                        key: new Date(calenderResult.start ?? '').getTime().toString(),
-                        label: `${formatDatetime(new Date(calenderResult.start ?? ''))} - ${calenderResult.name}`,
+                        key: parseDatetime(calenderResult.start ?? '')
+                            .getTime()
+                            .toString(),
+                        label: `${formatDatetime(parseDatetime(calenderResult.start ?? ''))} - ${calenderResult.name}`,
                     })),
                 ),
     );
@@ -79,14 +81,14 @@ const EditEquipmentListDatesModal: React.FC<Props> = ({
                     .map((calenderResult) => ({
                         ...calenderResult,
                         key: calenderResult.id,
-                        label: `${calenderResult.name} (${getFormattedInterval(new Date(calenderResult.start ?? ''), new Date(calenderResult.end ?? ''), true)})`,
+                        label: `${calenderResult.name} (${getFormattedInterval(parseDatetime(calenderResult.start ?? ''), parseDatetime(calenderResult.end ?? ''), true)})`,
                     })),
             ),
     );
 
     useEffect(() => {
         const equipmentOutMatchingListEntry = openHoursCalendarList?.find(
-            (x) => x.key === new Date(equipmentOut).getTime()?.toString(),
+            (x) => x.key === parseDatetime(equipmentOut).getTime()?.toString(),
         );
         if (equipmentOutMatchingListEntry) {
             setEquipmentOutCalenderSelection(equipmentOutMatchingListEntry.key);
@@ -94,7 +96,7 @@ const EditEquipmentListDatesModal: React.FC<Props> = ({
             setEquipmentOutCalenderSelection('');
         }
         const equipmentInMatchingListEntry = openHoursCalendarList?.find(
-            (x) => x.key === new Date(equipmentIn).getTime()?.toString(),
+            (x) => x.key === parseDatetime(equipmentIn).getTime()?.toString(),
         );
         if (equipmentInMatchingListEntry) {
             setEquipmentInCalenderSelection(equipmentInMatchingListEntry.key);
@@ -104,10 +106,10 @@ const EditEquipmentListDatesModal: React.FC<Props> = ({
     }, [equipmentIn, equipmentOut, openHoursCalendarList]);
 
     const verifyTimes = () => {
-        const usageStartDatetime = new Date(usageStart);
-        const usageEndDatetime = new Date(usageEnd);
-        const equipmentOutDatetime = new Date(equipmentOut);
-        const equipmentInDatetime = new Date(equipmentIn);
+        const usageStartDatetime = parseDatetime(usageStart);
+        const usageEndDatetime = parseDatetime(usageEnd);
+        const equipmentOutDatetime = parseDatetime(equipmentOut);
+        const equipmentInDatetime = parseDatetime(equipmentIn);
 
         if (
             !usageStartDatetime ||
@@ -142,8 +144,8 @@ const EditEquipmentListDatesModal: React.FC<Props> = ({
             throw new Error('Could not find calendar event');
         }
 
-        setUsageStart(formatDatetimeForForm(new Date(calendarEvent.start ?? '')));
-        setUsageEnd(formatDatetimeForForm(new Date(calendarEvent.end ?? '')));
+        setUsageStart(formatDatetimeForForm(parseDatetime(calendarEvent.start ?? '')));
+        setUsageEnd(formatDatetimeForForm(parseDatetime(calendarEvent.end ?? '')));
     };
 
     const connectedCalendarEventIdsSet = new Set(connectedCalendarEventIds);
@@ -281,7 +283,7 @@ const EditEquipmentListDatesModal: React.FC<Props> = ({
                                         <Form.Select
                                             value={equipmentOutCalenderSelection}
                                             onChange={(e) => {
-                                                const startTime = new Date(
+                                                const startTime = parseDatetime(
                                                     openHoursCalendarList.find((x) => x.key == e.target.value)?.start ??
                                                         '',
                                                 );
@@ -336,7 +338,7 @@ const EditEquipmentListDatesModal: React.FC<Props> = ({
                                         <Form.Select
                                             value={equipmentInCalenderSelection}
                                             onChange={(e) => {
-                                                const startTime = new Date(
+                                                const startTime = parseDatetime(
                                                     openHoursCalendarList.find((x) => x.key == e.target.value)?.start ??
                                                         '',
                                                 );
@@ -396,10 +398,10 @@ const EditEquipmentListDatesModal: React.FC<Props> = ({
                     onClick={() => {
                         const entryToSave: EquipmentList = {
                             ...equipmentList,
-                            usageStartDatetime: new Date(usageStart),
-                            usageEndDatetime: new Date(usageEnd),
-                            equipmentOutDatetime: showInOutFields ? new Date(equipmentOut) : null,
-                            equipmentInDatetime: showInOutFields ? new Date(equipmentIn) : null,
+                            usageStartDatetime: parseDatetime(usageStart),
+                            usageEndDatetime: parseDatetime(usageEnd),
+                            equipmentOutDatetime: showInOutFields ? parseDatetime(equipmentOut) : null,
+                            equipmentInDatetime: showInOutFields ? parseDatetime(equipmentIn) : null,
                         };
                         onSave(entryToSave);
                     }}

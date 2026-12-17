@@ -18,9 +18,16 @@ import { config } from '@fortawesome/fontawesome-svg-core';
 import '@fortawesome/fontawesome-svg-core/styles.css';
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
+import { setAppTimeZoneFromSettings } from '../lib/datetimeUtils';
 config.autoAddCss = false;
 
 export default function MyApp({ Component, pageProps }: AppProps): JSX.Element {
+    // Set the app time zone before the page renders, so that all dates are formatted, parsed and
+    // calculated in the time zone from the settings (falls back to the browser time zone).
+    if (pageProps.globalSettings) {
+        setAppTimeZoneFromSettings(pageProps.globalSettings);
+    }
+
     const sensors = useSensors(
         useSensor(PointerSensor),
         useSensor(KeyboardSensor, {

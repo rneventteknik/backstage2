@@ -7,7 +7,7 @@ import PriceWithVATPreview from '../../utils/PriceWithVATPreview';
 import useSwr from 'swr';
 import RequiredIndicator from '../../utils/RequiredIndicator';
 import { BookingViewModel, TimeReport } from '../../../models/interfaces';
-import { formatDatetimeForForm } from '../../../lib/datetimeUtils';
+import { formatDatetimeForForm, parseDatetime } from '../../../lib/datetimeUtils';
 import { ITimeReportObjectionModel } from '../../../models/objection-models';
 import { formatNumberAsCurrency } from '../../../lib/pricingUtils';
 import currency from 'currency.js';
@@ -117,7 +117,7 @@ const TimeReportModal: React.FC<Props> = ({
                                     onChange={(e) =>
                                         setTimeReport({
                                             ...timeReport,
-                                            startDatetime: new Date(e.target.value),
+                                            startDatetime: parseDatetime(e.target.value),
                                         })
                                     }
                                 />
@@ -137,7 +137,7 @@ const TimeReportModal: React.FC<Props> = ({
                                     onChange={(e) =>
                                         setTimeReport({
                                             ...timeReport,
-                                            endDatetime: new Date(e.target.value),
+                                            endDatetime: parseDatetime(e.target.value),
                                         })
                                     }
                                 />

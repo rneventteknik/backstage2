@@ -10,7 +10,6 @@ import { validateEquipmentListEntryObjectionModel } from './equipmentListEntry';
 import { compareLists, removeIdAndDates, withCreatedDate, withUpdatedDate } from './utils';
 import { RentalStatus } from '../../models/enums/RentalStatus';
 import { BookingType } from '../../models/enums/BookingType';
-import { formatDatetimeForForm } from '../datetimeUtils';
 import { Status } from '../../models/enums/Status';
 
 export const fetchEquipmentList = async (
@@ -47,7 +46,8 @@ export const fetchEquipmentListsForBooking = async (bookingId: number): Promise<
 
 export const fetchOutEquipmentLists = async (): Promise<EquipmentListObjectionModel[]> => {
     ensureDatabaseIsInitialized();
-    const now = formatDatetimeForForm(new Date());
+    // Absolute timestamp, so the comparison does not depend on the server or app time zone.
+    const now = new Date().toISOString();
 
     return EquipmentListObjectionModel.query()
         .join('Booking', 'Booking.id', '=', 'EquipmentList.bookingId')

@@ -7,6 +7,7 @@ import { withApiSession, RequestWithSession } from './session';
 import { IncomingMessage } from 'http';
 import { Role } from '../models/enums/Role';
 import { hasSufficientAccess } from './utils';
+import { ensureAppTimeZoneIsLoaded } from './db-access/setting';
 
 export interface SessionContext {
     currentUser: CurrentUserInfo;
@@ -39,6 +40,7 @@ export const withSessionContext = (
             return;
         }
 
+        await ensureAppTimeZoneIsLoaded();
         return handler(req, res, { currentUser: currentUser });
     };
 
@@ -63,6 +65,7 @@ export const withApiKeyContext = (
             return;
         }
 
+        await ensureAppTimeZoneIsLoaded();
         return handler(req, res, { currentUser: currentUser });
     };
 
@@ -87,6 +90,7 @@ export const withMcpApiKeyContext = (
             return;
         }
 
+        await ensureAppTimeZoneIsLoaded();
         return handler(req, res, authInfo);
     };
 

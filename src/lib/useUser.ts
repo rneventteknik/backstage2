@@ -7,6 +7,7 @@ import { IncomingMessage } from 'http';
 import { fetchSettings } from './db-access/setting';
 import { KeyValue } from '../models/interfaces/KeyValue';
 import { hasSufficientAccess, toKeyValue } from './utils';
+import { timeZoneSettingKey } from './datetimeUtils';
 
 // This function returns the current user. Depending on if the user is logged in or not
 // and the user's privileges in relation to the specified required role, a redirect will
@@ -76,6 +77,7 @@ const getGlobalSettings = async (isLoggedIn = false) => {
         'content.public.publicPriceTitle',
         'content.environment.name',
         'content.environment.variant',
+        timeZoneSettingKey,
     ];
 
     // Append some metadata as settings
