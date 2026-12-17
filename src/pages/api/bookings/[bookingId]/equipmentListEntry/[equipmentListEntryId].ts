@@ -86,7 +86,7 @@ const handler = withSessionContext(
 
                 await updateEquipmentListEntry(equipmentListEntryId, req.body.equipmentListEntry)
                     .then(async (result) => {
-                        if (hasChanges(oldEquipmentListEntry, req.body.equipmentListEntry, ['isPacked'])) {
+                        if (hasChanges(oldEquipmentListEntry, req.body.equipmentListEntry, ['numberOfUnitsPacked'])) {
                             const fullBooking = await fetchBookingWithEquipmentLists(bookingId).then(toBooking);
                             const priceSnapshot = computePriceSummary(fullBooking);
                             await logChangeToBooking(

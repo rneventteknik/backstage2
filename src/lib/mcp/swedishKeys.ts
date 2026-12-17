@@ -104,6 +104,7 @@ const swedishKeys: Record<McpKey, string> = {
     account: 'konto',
     isHidden: 'doldFörKund',
     isPacked: 'packad',
+    numberOfUnitsPacked: 'antalPackade',
 
     // Time estimates and time reports
     timeEstimates: 'tidsestimat',

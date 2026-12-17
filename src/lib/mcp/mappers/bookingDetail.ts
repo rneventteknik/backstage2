@@ -61,7 +61,8 @@ const toMcpEquipmentListEntry = (entry: EquipmentListEntry, list: EquipmentList,
     totalPrice: toMcpPrice(getPrice(entry, getNumberOfDays(list), list.discountPercentage)),
     account: entry.account ?? defaultAccount,
     isHidden: Boolean(entry.isHidden),
-    isPacked: Boolean(entry.isPacked),
+    isPacked: entry.numberOfUnitsPacked >= entry.numberOfUnits,
+    numberOfUnitsPacked: entry.numberOfUnitsPacked,
 });
 
 const toMcpEquipmentListHeading = (heading: EquipmentListHeading, list: EquipmentList, defaultAccount: string) => ({
