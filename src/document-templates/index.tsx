@@ -12,6 +12,7 @@ import { KeyValue } from '../models/interfaces/KeyValue';
 import { formatDateForForm, toBookingViewModel } from '../lib/datetimeUtils';
 import { InvoiceData } from '../models/misc/Invoice';
 import { InvoiceDocument } from './components/invoiceDocument';
+import { toSafeFileName } from '../lib/utils';
 
 registerFonts();
 
@@ -52,10 +53,10 @@ export const getPriceEstimateDocumentFileName = (
     const formattedDate = formatDateForForm(date);
 
     if (!date) {
-        return `${prefix} ${booking.name}.pdf`;
+        return toSafeFileName(`${prefix} ${booking.name}.pdf`);
     }
 
-    return `${prefix} ${formattedDate} ${booking.name}.pdf`;
+    return toSafeFileName(`${prefix} ${formattedDate} ${booking.name}.pdf`);
 };
 
 // Packing List
@@ -86,11 +87,13 @@ export const getPackingListDocumentFileName = (
     globalSettings: KeyValue[],
     textResourcesOverrides: Record<string, string> = {},
 ): string =>
-    `${getTextResource(
-        'packing-list.filename',
-        documentLanguage,
-        overrideTranslations(getTextResourcesFromGlobalSettings(globalSettings), textResourcesOverrides),
-    )} ${booking.name}.pdf`;
+    toSafeFileName(
+        `${getTextResource(
+            'packing-list.filename',
+            documentLanguage,
+            overrideTranslations(getTextResourcesFromGlobalSettings(globalSettings), textResourcesOverrides),
+        )} ${booking.name}.pdf`,
+    );
 
 // Rental Confirmation
 //
@@ -119,11 +122,13 @@ export const getRentalConfirmationDocumentFileName = (
     globalSettings: KeyValue[],
     textResourcesOverrides: Record<string, string> = {},
 ): string =>
-    `${getTextResource(
-        'rental-agreement.filename',
-        documentLanguage,
-        overrideTranslations(getTextResourcesFromGlobalSettings(globalSettings), textResourcesOverrides),
-    )} ${booking.name}.pdf`;
+    toSafeFileName(
+        `${getTextResource(
+            'rental-agreement.filename',
+            documentLanguage,
+            overrideTranslations(getTextResourcesFromGlobalSettings(globalSettings), textResourcesOverrides),
+        )} ${booking.name}.pdf`,
+    );
 
 // Salary Report (no language support)
 //
@@ -131,7 +136,8 @@ export const getSalaryReportDocument = (salaryReport: SalaryReport, globalSettin
     <SalaryReportDocument salaryReport={salaryReport} globalSettings={globalSettings} />
 );
 
-export const getSalaryReportDocumentFileName = (salaryReport: SalaryReport): string => `${salaryReport.name}.pdf`;
+export const getSalaryReportDocumentFileName = (salaryReport: SalaryReport): string =>
+    toSafeFileName(`${salaryReport.name}.pdf`);
 
 // Invoice
 
@@ -155,7 +161,7 @@ export const getInvoiceDocument = (
 );
 
 export const getInvoiceDocumentFileName = (invoiceData: { invoiceNumber: string; name: string }): string =>
-    `${invoiceData.invoiceNumber ?? ''} ${invoiceData.name}.pdf`;
+    toSafeFileName(`${invoiceData.invoiceNumber ?? ''} ${invoiceData.name}.pdf`);
 
 export const getHogiaInvoiceFileName = (booking: Booking): string =>
-    `${booking.invoiceNumber ?? ''} ${booking.name}.txt`;
+    toSafeFileName(`${booking.invoiceNumber ?? ''} ${booking.name}.txt`);
