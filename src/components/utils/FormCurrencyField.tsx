@@ -3,26 +3,30 @@ import { FormControlProps } from 'react-bootstrap';
 import currency from 'currency.js';
 import { FormNumberFieldWithoutScroll } from './FormNumberFieldWithoutScroll';
 
-type Props = Omit<FormControlProps & InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> & {
+type Props = Omit<FormControlProps & InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'onInput'> & {
     value: currency | null | undefined;
     onChange: (value: currency) => void;
 };
 
-// A number input reports partial input such as "12." or "-" as "" with validity.badInput set. Parsing that and
-// writing it back would replace what the user is typing with 0, so the typed text is kept in local state, and
-// while the input is partial the field is left alone and the parent keeps the last complete value.
+// Parsed as a number first, since currency.js drops characters it doesn't understand and would read "1e5" as 15.
+const parseNumberText = (text: string) => currency(text === '' ? 0 : Number(text));
+
+// A number input can report partial input such as "12." or "-" as "" with validity.badInput set. Parsing that and
+// writing it back would replace what the user is typing with 0, so the typed text is kept in local state, and while
+// the input is partial the field is left alone and the parent keeps the last complete value. The input itself stays
+// invalid, so a form that checks validity before saving rejects it.
 export const FormCurrencyField: React.FC<Props> = ({ value, onChange, ...props }: Props) => {
     const [text, setText] = useState(value?.value.toString() ?? '');
-    // The value from props when the input became partial, so that a change from outside the field is still shown.
-    const [valueWhenPartial, setValueWhenPartial] = useState<number | null>(null);
+    // The value from props when the input became partial. A price set from outside the field is a different object,
+    // so it is shown even if it is equal to the value the field had.
+    const [partialInputFor, setPartialInputFor] = useState<{ value: currency | null | undefined } | null>(null);
 
-    const currentValue = value?.value ?? 0;
     const getDisplayedText = () => {
-        if (valueWhenPartial === currentValue) {
+        if (partialInputFor && partialInputFor.value === value) {
             return '';
         }
-        // Show the value from props if it has been changed from outside this field, e.g. by selecting another price.
-        return currency(text).value === currentValue ? text : (value?.value.toString() ?? '');
+
+        return parseNumberText(text).value === (value?.value ?? 0) ? text : (value?.value.toString() ?? '');
     };
 
     return (
@@ -34,12 +38,12 @@ export const FormCurrencyField: React.FC<Props> = ({ value, onChange, ...props }
             onInput={(e: React.FormEvent<HTMLInputElement>) => {
                 const input = e.currentTarget;
                 if (input.validity.badInput) {
-                    setValueWhenPartial(currentValue);
+                    setPartialInputFor({ value });
                     return;
                 }
-                setValueWhenPartial(null);
+                setPartialInputFor(null);
                 setText(input.value);
-                onChange(currency(input.value));
+                onChange(parseNumberText(input.value));
             }}
             onChange={() => undefined}
         />

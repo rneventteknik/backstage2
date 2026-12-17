@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { Button, Col, Form, InputGroup, Modal, Row } from 'react-bootstrap';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { EquipmentListEntry } from '../../../models/interfaces/EquipmentList';
@@ -53,10 +53,12 @@ const EditEquipmentListEntryModal: React.FC<Props> = ({
     readonly = false,
 }: Props) => {
     const invoiceAccounts: Account[] = JSON.parse(getGlobalSetting('accounts.availableAccounts', globalSettings, '[]'));
+    const formRef = useRef<HTMLFormElement>(null);
+
     return (
         <Modal show={show} onHide={() => onHide()} size="lg" backdrop="static">
             {!!equipmentListEntryToEditViewModel ? (
-                <Modal.Body>
+                <Modal.Body as={Form} ref={formRef} onSubmit={(e: React.FormEvent) => e.preventDefault()}>
                     <Row>
                         <Col lg={4}>
                             <Form.Group>
@@ -322,6 +324,12 @@ const EditEquipmentListEntryModal: React.FC<Props> = ({
                             onClick={() => {
                                 if (!equipmentListEntryToEditViewModel) {
                                     throw new Error('Invalid equipmentListEntryToEditViewModel');
+                                }
+
+                                // The number fields only accept whole numbers from 0, which is what the database
+                                // stores, and the browser marks partial input like "12." as invalid.
+                                if (!formRef.current?.reportValidity()) {
+                                    return;
                                 }
 
                                 // Since we are editing a partial model we need to set default values to any properties without value before saving
