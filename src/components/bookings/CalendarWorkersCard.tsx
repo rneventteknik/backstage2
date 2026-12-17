@@ -246,8 +246,7 @@ const SelectCalendarEventModal: React.FC<SelectCalendarEventModalProps> = ({
         fetch(url)
             .then((response) => getResponseContentOrError<CalendarResult[]>(response))
             .then((calenderResults): CalendarResultWithLabel[] =>
-                calenderResults.filter((calendarResult) => !calendarEventIds.includes(calendarResult.id))
-                .map((calenderResult) => ({
+                calenderResults.map((calenderResult) => ({
                     ...calenderResult,
                     label: `${calenderResult.name} (${getFormattedInterval(new Date(calenderResult.start ?? ''), new Date(calenderResult.end ?? ''), true)})`,
                 }))
@@ -310,7 +309,7 @@ const SelectCalendarEventModal: React.FC<SelectCalendarEventModalProps> = ({
                     <option value="">Välj kalenderevent nedan</option>
                     <hr />
                     {bookingsCalendarList.map((x) => (
-                        <option key={x.id} value={x.id}>
+                        <option key={x.id} value={x.id} disabled={calendarEventIds.includes(x.id)}>
                             {x.label}
                         </option>
                     ))}
