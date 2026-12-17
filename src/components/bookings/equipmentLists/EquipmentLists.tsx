@@ -1,10 +1,7 @@
 import React from 'react';
 import { Button, Card } from 'react-bootstrap';
 import useSwr from 'swr';
-import {
-    useReloadEquipmentConflicts,
-    useReloadEquipmentConflictsWithBooking,
-} from '../../../lib/useEquipmentConflicts';
+import { useReloadEquipmentConflictsWithBooking } from '../../../lib/useEquipmentConflicts';
 import { bookingFetcher } from '../../../lib/fetchers';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faExclamationCircle, faPlus } from '@fortawesome/free-solid-svg-icons';
@@ -46,8 +43,7 @@ const EquipmentLists: React.FC<Props> = ({
         error,
         isValidating,
     } = useSwr('/api/bookings/' + bookingId, (url) => bookingFetcher(url));
-    useReloadEquipmentConflictsWithBooking(bookingId, isValidating);
-    const reloadEquipmentConflicts = useReloadEquipmentConflicts(bookingId);
+    const reloadEquipmentConflicts = useReloadEquipmentConflictsWithBooking(bookingId, isValidating);
 
     const {
         showCreateSuccessNotification,
