@@ -380,6 +380,7 @@ export const IsBookingUpcomingRental = (booking: BookingViewModel) => {
     return booking.equipmentLists?.some((x) => {
         const equipmentOutDatetime = getEquipmentOutDatetime(x);
         return (
+            x.rentalStatus == null &&
             equipmentOutDatetime &&
             equipmentOutDatetime > addHours(new Date(), -12) &&
             equipmentOutDatetime < addDays(new Date(), 7)
