@@ -7,7 +7,14 @@ import { createMcpServer } from '../../../lib/mcp/server';
 
 // Each request gets a fresh server instance, so the endpoint is stateless. Clients on the 2025-era protocol (such as
 // mcp-remote, which Claude Desktop needs to reach remote servers) are served statelessly alongside 2026-07-28 clients.
-const mcpHandler = createMcpHandler(createMcpServer, { responseMode: 'json', legacy: 'stateless' });
+// maxSubscriptions: 0 refuses every subscriptions/listen request. The server never publishes notifications, so a listen
+// stream would only carry keep-alives, and it never ends on its own: Next's graceful shutdown waits for open requests,
+// so open listen streams kept the dyno from stopping until Heroku killed it after 30 seconds (R12).
+const mcpHandler = createMcpHandler(createMcpServer, {
+    responseMode: 'json',
+    legacy: 'stateless',
+    maxSubscriptions: 0,
+});
 
 const toWebRequest = (req: NextApiRequest): Request => {
     const headers = new Headers();
