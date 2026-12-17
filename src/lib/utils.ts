@@ -479,3 +479,7 @@ export const hasSufficientAccess = (role: Role | null | undefined, requiredRole:
             return true;
     }
 };
+
+// Exported documents are archived on OneDrive, which rejects these characters in file names. A "/" would also
+// create a folder inside invoice zip files.
+export const toSafeFileName = (fileName: string): string => fileName.replace(/[\p{Cc}"*:<>?/\\|]/gu, '-');
