@@ -56,7 +56,11 @@ const AddUserAsCoOwnerToAllFutureBookingsForUserButton: React.FC<Props> = ({
         const calenderEventForThisUser = calendarEvents.filter((event) =>
             event.workingUsers.map((x) => x.id).includes(userId),
         );
-        const bookingIds = calenderEventForThisUser.map((event) => event.existingBookingId).filter(notEmpty);
+        // A booking can be linked to several calendar events, and adding the same co-owner twice violates the
+        // CoOwner primary key.
+        const bookingIds = [
+            ...new Set(calenderEventForThisUser.map((event) => event.existingBookingId).filter(notEmpty)),
+        ];
 
         const bookingsToAdd = bookingIds.filter(
             (bookingId) => !currentCoOwnerBookings.some((booking) => booking.id === bookingId),
