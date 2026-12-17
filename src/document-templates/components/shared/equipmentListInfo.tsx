@@ -1,6 +1,12 @@
 import { View, Text, StyleSheet } from '@react-pdf/renderer';
 import React from 'react';
-import { commonStyles, formatEquipmentListEntryCountOrHours, formatEquipmentListEntryPriceWithVAT } from '../../utils';
+import {
+    allListsHaveSameEquipmentOutInDatetimes,
+    commonStyles,
+    formatEquipmentListEntryCountOrHours,
+    formatEquipmentListEntryPriceWithVAT,
+    getEquipmentOutInDisplayValues,
+} from '../../utils';
 import { EquipmentList, EquipmentListEntry, EquipmentListHeading } from '../../../models/interfaces/EquipmentList';
 import {
     getPrice,
@@ -37,9 +43,21 @@ type Props = {
     list: EquipmentList;
     booking: Booking;
     showPrices: boolean;
+    showEquipmentOutIn?: boolean;
 };
-export const EquipmentListInfo: React.FC<Props> = ({ list, booking, showPrices }: Props) => {
-    const { t } = useTextResources();
+export const EquipmentListInfo: React.FC<Props> = ({
+    list,
+    booking,
+    showPrices,
+    showEquipmentOutIn = false,
+}: Props) => {
+    const { t, locale } = useTextResources();
+
+    // When all lists share handout and return times they are shown once in the booking info instead.
+    const equipmentOutIn =
+        showEquipmentOutIn && !allListsHaveSameEquipmentOutInDatetimes(booking)
+            ? getEquipmentOutInDisplayValues(list, booking, locale)
+            : null;
 
     const wrapEntity = (entity: EquipmentListEntry | EquipmentListHeading, typeIdentifier: 'E' | 'H') => ({
         typeIdentifier,
@@ -57,6 +75,13 @@ export const EquipmentListInfo: React.FC<Props> = ({ list, booking, showPrices }
             <View style={styles.marginBottom}>
                 <Text style={styles.heading}>{list.name}</Text>
                 <EquipmentListDateInfo list={list} booking={booking} />
+                {equipmentOutIn ? (
+                    <Text style={styles.italic}>
+                        {t('rental-agreement.equipment-out')}: {equipmentOutIn.equipmentOut}
+                        {'   '}
+                        {t('rental-agreement.equipment-in')}: {equipmentOutIn.equipmentIn}
+                    </Text>
+                ) : null}
                 <EquipmentListDiscountInfo list={list} />
             </View>
 
