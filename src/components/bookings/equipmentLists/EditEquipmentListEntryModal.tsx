@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { Button, Col, Form, InputGroup, Modal, Row } from 'react-bootstrap';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { EquipmentListEntry } from '../../../models/interfaces/EquipmentList';
 import { getGlobalSetting, replaceEmptyStringWithNull, toIntOrUndefined } from '../../../lib/utils';
 import { faLink } from '@fortawesome/free-solid-svg-icons';
 import { FormNumberFieldWithoutScroll } from '../../utils/FormNumberFieldWithoutScroll';
+import { FormCurrencyField } from '../../utils/FormCurrencyField';
 import { EquipmentPrice } from '../../../models/interfaces';
 import { Typeahead } from 'react-bootstrap-typeahead';
 import PriceWithVATPreview from '../../utils/PriceWithVATPreview';
@@ -52,10 +53,12 @@ const EditEquipmentListEntryModal: React.FC<Props> = ({
     readonly = false,
 }: Props) => {
     const invoiceAccounts: Account[] = JSON.parse(getGlobalSetting('accounts.availableAccounts', globalSettings, '[]'));
+    const formRef = useRef<HTMLFormElement>(null);
+
     return (
         <Modal show={show} onHide={() => onHide()} size="lg" backdrop="static">
             {!!equipmentListEntryToEditViewModel ? (
-                <Modal.Body>
+                <Modal.Body as={Form} ref={formRef} onSubmit={(e: React.FormEvent) => e.preventDefault()}>
                     <Row>
                         <Col lg={4}>
                             <Form.Group>
@@ -152,15 +155,15 @@ const EditEquipmentListEntryModal: React.FC<Props> = ({
                                 <Form.Group>
                                     <Form.Label>Pris per styck (ex. moms)</Form.Label>
                                     <InputGroup>
-                                        <Form.Control
+                                        <FormCurrencyField
                                             type={!equipmentListEntryToEditViewModel.equipmentPrice ? 'number' : 'text'}
                                             min="0"
                                             disabled={!!equipmentListEntryToEditViewModel.equipmentPrice || readonly}
-                                            value={equipmentListEntryToEditViewModel?.pricePerUnit?.value ?? ''}
-                                            onChange={(e) =>
+                                            value={equipmentListEntryToEditViewModel?.pricePerUnit}
+                                            onChange={(pricePerUnit) =>
                                                 setEquipmentListEntryToEditViewModel({
                                                     ...equipmentListEntryToEditViewModel,
-                                                    pricePerUnit: currency(e.target.value),
+                                                    pricePerUnit,
                                                 })
                                             }
                                         />
@@ -173,15 +176,15 @@ const EditEquipmentListEntryModal: React.FC<Props> = ({
                                 <Form.Group>
                                     <Form.Label>Pris per timme (ex. moms)</Form.Label>
                                     <InputGroup>
-                                        <Form.Control
+                                        <FormCurrencyField
                                             type={!equipmentListEntryToEditViewModel.equipmentPrice ? 'number' : 'text'}
                                             min="0"
                                             disabled={!!equipmentListEntryToEditViewModel.equipmentPrice || readonly}
-                                            value={equipmentListEntryToEditViewModel?.pricePerHour?.value ?? ''}
-                                            onChange={(e) =>
+                                            value={equipmentListEntryToEditViewModel?.pricePerHour}
+                                            onChange={(pricePerHour) =>
                                                 setEquipmentListEntryToEditViewModel({
                                                     ...equipmentListEntryToEditViewModel,
-                                                    pricePerHour: currency(e.target.value),
+                                                    pricePerHour,
                                                 })
                                             }
                                         />
@@ -197,15 +200,15 @@ const EditEquipmentListEntryModal: React.FC<Props> = ({
                             <Form.Group>
                                 <Form.Label>Rabatt (ex. moms)</Form.Label>
                                 <InputGroup>
-                                    <FormNumberFieldWithoutScroll
+                                    <FormCurrencyField
                                         type="number"
                                         min="0"
-                                        value={equipmentListEntryToEditViewModel?.discount?.value ?? ''}
+                                        value={equipmentListEntryToEditViewModel?.discount}
                                         readOnly={readonly}
-                                        onChange={(e) =>
+                                        onChange={(discount) =>
                                             setEquipmentListEntryToEditViewModel({
                                                 ...equipmentListEntryToEditViewModel,
-                                                discount: currency(e.target.value),
+                                                discount,
                                             })
                                         }
                                     />
@@ -321,6 +324,12 @@ const EditEquipmentListEntryModal: React.FC<Props> = ({
                             onClick={() => {
                                 if (!equipmentListEntryToEditViewModel) {
                                     throw new Error('Invalid equipmentListEntryToEditViewModel');
+                                }
+
+                                // The number fields only accept whole numbers from 0, which is what the database
+                                // stores, and the browser marks partial input like "12." as invalid.
+                                if (!formRef.current?.reportValidity()) {
+                                    return;
                                 }
 
                                 // Since we are editing a partial model we need to set default values to any properties without value before saving
