@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Card, ListGroup, Modal } from 'react-bootstrap';
+import { Button, Card, ListGroup, Modal } from 'react-bootstrap';
 import { formatDatetimeWithYear } from '../../lib/datetimeUtils';
 import {
     addVAT,
@@ -67,9 +67,9 @@ const BookingChangelogCard: React.FC<Props> = ({ changelog }: Props) => {
             <Card className="mb-3">
                 <Card.Header className="d-flex">
                     <span className="flex-grow-1">Senaste ändringar</span>
-                    <a href="#" onClick={() => setShowAllModal(true)}>
+                    <Button variant="link" className="p-0 align-baseline" onClick={() => setShowAllModal(true)}>
                         Visa alla ({changelog.length})
-                    </a>
+                    </Button>
                 </Card.Header>
                 <ListGroup variant="flush">
                     {changelog.slice(0, defaultListLength).map((entry) => (

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Card, ListGroup, Modal } from 'react-bootstrap';
+import { Button, Card, ListGroup, Modal } from 'react-bootstrap';
 import { toBookingViewModel } from '../../lib/datetimeUtils';
 import useSwr from 'swr';
 import { faExclamationCircle, faInfoCircle } from '@fortawesome/free-solid-svg-icons';
@@ -79,9 +79,9 @@ const PreviousBookingsCardList: React.FC<PreviousBookingsCardProps> = ({
             <Card className="mb-3">
                 <Card.Header className="d-flex">
                     <span className="flex-grow-1">Andra bokningar för kund</span>
-                    <a href="#" onClick={() => setShowAllModal(true)}>
+                    <Button variant="link" className="p-0 align-baseline" onClick={() => setShowAllModal(true)}>
                         Visa alla ({sortedBookingViewModels.length})
-                    </a>
+                    </Button>
                 </Card.Header>
                 <ListGroup variant="flush">
                     {sortedBookingViewModels.slice(0, defaultListLength).map((booking) => (
