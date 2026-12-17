@@ -79,7 +79,13 @@ const PreviousBookingsCardList: React.FC<PreviousBookingsCardProps> = ({
             <Card className="mb-3">
                 <Card.Header className="d-flex">
                     <span className="flex-grow-1">Andra bokningar för kund</span>
-                    <a href="#" onClick={() => setShowAllModal(true)}>
+                    <a
+                        href="#"
+                        onClick={(e) => {
+                            e.preventDefault();
+                            setShowAllModal(true);
+                        }}
+                    >
                         Visa alla ({sortedBookingViewModels.length})
                     </a>
                 </Card.Header>

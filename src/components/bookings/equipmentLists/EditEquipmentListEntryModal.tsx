@@ -289,14 +289,15 @@ const EditEquipmentListEntryModal: React.FC<Props> = ({
                                 <a
                                     href="#"
                                     className="text-danger"
-                                    onClick={() =>
+                                    onClick={(e) => {
+                                        e.preventDefault();
                                         setEquipmentListEntryToEditViewModel({
                                             ...equipmentListEntryToEditViewModel,
                                             equipment: null,
                                             equipmentId: null,
                                             equipmentPrice: null,
-                                        })
-                                    }
+                                        });
+                                    }}
                                 >
                                     Ta bort koppling
                                 </a>

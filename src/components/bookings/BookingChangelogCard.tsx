@@ -67,7 +67,13 @@ const BookingChangelogCard: React.FC<Props> = ({ changelog }: Props) => {
             <Card className="mb-3">
                 <Card.Header className="d-flex">
                     <span className="flex-grow-1">Senaste ändringar</span>
-                    <a href="#" onClick={() => setShowAllModal(true)}>
+                    <a
+                        href="#"
+                        onClick={(e) => {
+                            e.preventDefault();
+                            setShowAllModal(true);
+                        }}
+                    >
                         Visa alla ({changelog.length})
                     </a>
                 </Card.Header>
