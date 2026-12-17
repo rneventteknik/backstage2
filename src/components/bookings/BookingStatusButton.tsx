@@ -127,7 +127,7 @@ const BookingStatusModal: React.FC<BookingStatusModalProps> = ({
                 <Modal.Title>Verifiera bokningsinformationen</Modal.Title>
             </Modal.Header>
             <Modal.Body className="was-validated">
-                {(booking.status === Status.DONE || booking.status === Status.BOOKED) &&
+                {booking.status === Status.BOOKED &&
                 booking.bookingType === BookingType.RENTAL &&
                 equipmentLists &&
                 equipmentLists.some((x) => !x.equipmentOutDatetime) ? (
