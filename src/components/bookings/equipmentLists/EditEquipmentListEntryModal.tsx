@@ -5,6 +5,7 @@ import { EquipmentListEntry } from '../../../models/interfaces/EquipmentList';
 import { getGlobalSetting, replaceEmptyStringWithNull, toIntOrUndefined } from '../../../lib/utils';
 import { faLink } from '@fortawesome/free-solid-svg-icons';
 import { FormNumberFieldWithoutScroll } from '../../utils/FormNumberFieldWithoutScroll';
+import { FormCurrencyField } from '../../utils/FormCurrencyField';
 import { EquipmentPrice } from '../../../models/interfaces';
 import { Typeahead } from 'react-bootstrap-typeahead';
 import PriceWithVATPreview from '../../utils/PriceWithVATPreview';
@@ -152,15 +153,15 @@ const EditEquipmentListEntryModal: React.FC<Props> = ({
                                 <Form.Group>
                                     <Form.Label>Pris per styck (ex. moms)</Form.Label>
                                     <InputGroup>
-                                        <Form.Control
+                                        <FormCurrencyField
                                             type={!equipmentListEntryToEditViewModel.equipmentPrice ? 'number' : 'text'}
                                             min="0"
                                             disabled={!!equipmentListEntryToEditViewModel.equipmentPrice || readonly}
-                                            value={equipmentListEntryToEditViewModel?.pricePerUnit?.value ?? ''}
-                                            onChange={(e) =>
+                                            value={equipmentListEntryToEditViewModel?.pricePerUnit}
+                                            onChange={(pricePerUnit) =>
                                                 setEquipmentListEntryToEditViewModel({
                                                     ...equipmentListEntryToEditViewModel,
-                                                    pricePerUnit: currency(e.target.value),
+                                                    pricePerUnit,
                                                 })
                                             }
                                         />
@@ -173,15 +174,15 @@ const EditEquipmentListEntryModal: React.FC<Props> = ({
                                 <Form.Group>
                                     <Form.Label>Pris per timme (ex. moms)</Form.Label>
                                     <InputGroup>
-                                        <Form.Control
+                                        <FormCurrencyField
                                             type={!equipmentListEntryToEditViewModel.equipmentPrice ? 'number' : 'text'}
                                             min="0"
                                             disabled={!!equipmentListEntryToEditViewModel.equipmentPrice || readonly}
-                                            value={equipmentListEntryToEditViewModel?.pricePerHour?.value ?? ''}
-                                            onChange={(e) =>
+                                            value={equipmentListEntryToEditViewModel?.pricePerHour}
+                                            onChange={(pricePerHour) =>
                                                 setEquipmentListEntryToEditViewModel({
                                                     ...equipmentListEntryToEditViewModel,
-                                                    pricePerHour: currency(e.target.value),
+                                                    pricePerHour,
                                                 })
                                             }
                                         />
@@ -197,15 +198,15 @@ const EditEquipmentListEntryModal: React.FC<Props> = ({
                             <Form.Group>
                                 <Form.Label>Rabatt (ex. moms)</Form.Label>
                                 <InputGroup>
-                                    <FormNumberFieldWithoutScroll
+                                    <FormCurrencyField
                                         type="number"
                                         min="0"
-                                        value={equipmentListEntryToEditViewModel?.discount?.value ?? ''}
+                                        value={equipmentListEntryToEditViewModel?.discount}
                                         readOnly={readonly}
-                                        onChange={(e) =>
+                                        onChange={(discount) =>
                                             setEquipmentListEntryToEditViewModel({
                                                 ...equipmentListEntryToEditViewModel,
-                                                discount: currency(e.target.value),
+                                                discount,
                                             })
                                         }
                                     />
