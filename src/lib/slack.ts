@@ -5,6 +5,7 @@ import { onlyUnique } from './utils';
 import { Booking, BookingViewModel } from '../models/interfaces';
 import { formatDateForForm, toBookingViewModel } from './datetimeUtils';
 import { getDriveLink } from './db-access/utils';
+import { logger } from './logger';
 
 export const sendSlackMessage = async (message: string, channelId: string) => {
     const client = new WebClient(process.env.SLACK_BOT_TOKEN);
@@ -15,7 +16,7 @@ export const sendSlackMessage = async (message: string, channelId: string) => {
             text: message,
         });
     } catch (error) {
-        console.error(error);
+        logger.error('Failed to send Slack message', { err: error, channelId });
     }
 };
 
@@ -33,7 +34,7 @@ export const startDmGroupWithUsers = async (userSlackIds: string[]): Promise<str
 
         return response.channel.id;
     } catch (error) {
-        console.error(error);
+        logger.error('Failed to open Slack group DM', { err: error });
         throw error;
     }
 };
@@ -45,10 +46,10 @@ export const renameConversation = async (channelId: string, name: string): Promi
         const client = new WebClient(process.env.SLACK_BOT_TOKEN);
         const response = await client.conversations.rename({ channel: channelId, name });
         if (!response?.ok) {
-            console.warn('Failed to rename Slack conversation', response?.error);
+            logger.warn('Failed to rename Slack conversation', { channelId, slackError: response?.error });
         }
     } catch (error) {
-        console.warn('Failed to rename Slack conversation', error);
+        logger.warn('Failed to rename Slack conversation', { err: error, channelId });
     }
 };
 
@@ -82,7 +83,7 @@ export const startChannelIfNotExists = async (channelName: string): Promise<stri
 
         return createChannelResponse.channel.id;
     } catch (error) {
-        console.error(error);
+        logger.error('Failed to create Slack channel', { err: error, channelName });
         throw error;
     }
 };
@@ -122,7 +123,7 @@ export const inviteUsersToChannel = async (userSlackIds: string[], channelId: st
 
         return;
     } catch (error) {
-        console.error(error);
+        logger.error('Failed to invite users to Slack channel', { err: error, channelId });
         throw error;
     }
 };
