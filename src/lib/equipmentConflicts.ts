@@ -71,7 +71,17 @@ const toEquipmentUsageList = (list: EquipmentUsageList): EquipmentUsageList => (
     equipmentInDatetime: new Date(list.equipmentInDatetime),
 });
 
-export const toEquipmentUsageBooking = (booking: EquipmentUsageBooking): EquipmentUsageBooking => ({
+const toEquipmentUsageBooking = (booking: EquipmentUsageBooking): EquipmentUsageBooking => ({
     ...booking,
     equipmentLists: booking.equipmentLists.map(toEquipmentUsageList),
+});
+
+export const toEquipmentListConflict = (conflict: EquipmentListConflict): EquipmentListConflict => ({
+    ...conflict,
+    overlappingBookings: conflict.overlappingBookings.map(toEquipmentUsageBooking),
+});
+
+export const toEquipmentUsage = (usage: EquipmentUsage): EquipmentUsage => ({
+    ...usage,
+    bookings: usage.bookings.map(toEquipmentUsageBooking),
 });
