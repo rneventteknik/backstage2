@@ -58,7 +58,7 @@ const Search: React.FC<Props> = ({ onFocus, onBlur }: Props) => {
             method: 'GET',
             headers: { 'Content-Type': 'application/json' },
         };
-        fetch('/api/search?s=' + searchString, request)
+        fetch('/api/search?s=' + encodeURIComponent(searchString), request)
             .then(getResponseContentOrError)
             .then((data) => data as SearchResult)
             .then(convertSearchResultsForDisplay)

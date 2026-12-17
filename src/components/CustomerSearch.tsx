@@ -46,7 +46,7 @@ const CustomerSearch: React.FC<Props> = ({ id, placeholder = '', onSelect, onFoc
             method: 'GET',
             headers: { 'Content-Type': 'application/json' },
         };
-        fetch('/api/search/customers?s=' + searchString, request)
+        fetch('/api/search/customers?s=' + encodeURIComponent(searchString), request)
             .then(getResponseContentOrError)
             .then((data) => data as CustomersSearchResult)
             .then(convertSearchResultsForDisplay)
