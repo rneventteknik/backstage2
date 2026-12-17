@@ -44,6 +44,7 @@ type Props = {
 const CalendarWorkersCard: React.FC<Props> = ({ bookingId, calendarEventIds, onSubmit, readonly = false }: Props) => {
     const [showContent, setShowContent] = useState(true);
     const [showSelectCalendarEventModal, setShowSelectCalendarEventModal] = useState(false);
+    const [listPreviousCalendarEvents, setListPreviousCalendarEvents] = useState<boolean>(false);
 
     const { showGeneralSuccessMessage, showGeneralDangerMessage } = useNotifications();
 
@@ -124,8 +125,11 @@ const CalendarWorkersCard: React.FC<Props> = ({ bookingId, calendarEventIds, onS
             {showSelectCalendarEventModal ? (
                 <SelectCalendarEventModal
                     show={showSelectCalendarEventModal}
+                    calendarEventIds={calendarEventIds}
                     hide={() => setShowSelectCalendarEventModal(false)}
                     onSubmit={(calendarEventId) => onSubmit([...calendarEventIds, calendarEventId])}
+                    listPreviousEvents={listPreviousCalendarEvents}
+                    onChangeListPreviousEvents={setListPreviousCalendarEvents}
                 />
             ) : null}
         </>
@@ -140,8 +144,6 @@ type CalendarSublistProps = {
 };
 
 const CalendarSublist: React.FC<CalendarSublistProps> = ({ calendarEventId, onRemove }: CalendarSublistProps) => {
-    const [showSelectCalendarEventModal, setShowSelectCalendarEventModal] = useState(false);
-
     const { data, error } = useSwr(`/api/calendar/${calendarEventId}`, (url) =>
         fetch(url).then((response) => getResponseContentOrError<CalendarResult>(response)),
     );
@@ -182,14 +184,6 @@ const CalendarSublist: React.FC<CalendarSublistProps> = ({ calendarEventId, onRe
                         <FontAwesomeIcon icon={faTrash} className="mr-1 fa-fw" /> Ta bort koppling
                     </Dropdown.Item>
                 </DropdownButton>
-                {showSelectCalendarEventModal ? (
-                    <SelectCalendarEventModal
-                        show={showSelectCalendarEventModal}
-                        hide={() => setShowSelectCalendarEventModal(false)}
-                        onSubmit={onRemove}
-                        value={data?.id}
-                    />
-                ) : null}
             </Card.Header>
             <ListGroup variant="flush">
                 {workingUsers.map((user) => (
@@ -229,31 +223,44 @@ const getIcon = (memberStatus: MemberStatus | undefined) => {
     }
 };
 
+type CalendarResultWithLabel = CalendarResult & {
+    label: string;
+};
+
 type SelectCalendarEventModalProps = {
     show: boolean;
+    /** For calendar events already added to this booking. */
+    calendarEventIds: string[];
     hide: () => void;
     onSubmit: (calendarEventId: string) => void;
-    value?: string;
+    value?: CalendarResultWithLabel;
+    /** An option to show calendar events from the past instead of in the future. */
+    listPreviousEvents: boolean;
+    onChangeListPreviousEvents: (value: boolean) => void;
 };
 
 const SelectCalendarEventModal: React.FC<SelectCalendarEventModalProps> = ({
     show,
+    calendarEventIds,
     hide,
     onSubmit,
     value,
+    listPreviousEvents,
+    onChangeListPreviousEvents,
 }: SelectCalendarEventModalProps) => {
-    const [selectedCalendarEvent, setSelectedCalendarEvent] = useState<string>(value ?? '');
+    const [selectedCalendarEvent, setSelectedCalendarEvent] = useState<CalendarResultWithLabel | undefined>(value);
 
-    const { data: bookingsCalendarList, error: bookingsCalendarListError } = useSwr('/api/calendar', (url) =>
-        fetch(url)
-            .then((response) => getResponseContentOrError<CalendarResult[]>(response))
-            .then((calenderResults) =>
-                calenderResults.map((calenderResult) => ({
-                    ...calenderResult,
-                    key: calenderResult.id,
-                    label: `${calenderResult.name} (${getFormattedInterval(new Date(calenderResult.start ?? ''), new Date(calenderResult.end ?? ''), true)})`,
-                })),
-            ),
+    const { data: bookingsCalendarList, error: bookingsCalendarListError } = useSwr(
+        '/api/calendar?t=' + (listPreviousEvents ? 'past' : 'future'),
+        (url) =>
+            fetch(url)
+                .then((response) => getResponseContentOrError<CalendarResult[]>(response))
+                .then((calenderResults): CalendarResultWithLabel[] =>
+                    calenderResults.map((calenderResult) => ({
+                        ...calenderResult,
+                        label: `${calenderResult.name} (${getFormattedInterval(new Date(calenderResult.start ?? ''), new Date(calenderResult.end ?? ''), true)})`,
+                    })),
+                ),
     );
 
     // Error handling
@@ -289,7 +296,7 @@ const SelectCalendarEventModal: React.FC<SelectCalendarEventModalProps> = ({
         );
     }
 
-    const previousCalendarEvent = bookingsCalendarList.find((x) => x.key == value);
+    const previousCalendarEvent = value && bookingsCalendarList.find((x) => x.id == value.id);
     const cannotFindConnectedEvent = value && !previousCalendarEvent;
 
     return (
@@ -302,27 +309,36 @@ const SelectCalendarEventModal: React.FC<SelectCalendarEventModalProps> = ({
                     <Alert variant="warning" className="mb-3">
                         <FontAwesomeIcon icon={faExclamationCircle} className="me-2" />
                         Denna bokning är kopplad till ett okänt kalenderevent som har passerats eller inte längre finns.
-                        <p className="text-monospace mt-2 mb-0">Id: {value}</p>
+                        <p className="text-monospace mt-2 mb-0">
+                            Namn: &ldquo;{value?.label}&rdquo;, Id: {value?.id}
+                        </p>
                     </Alert>
                 ) : null}
-                <Form.Select value={selectedCalendarEvent} onChange={(e) => setSelectedCalendarEvent(e.target.value)}>
+
+                <Form.Check
+                    type="checkbox"
+                    label="Visa passerade kalenderevent"
+                    checked={listPreviousEvents}
+                    onChange={() => onChangeListPreviousEvents(!listPreviousEvents)}
+                />
+
+                <Form.Select
+                    value={selectedCalendarEvent?.id}
+                    onChange={(e) => setSelectedCalendarEvent(bookingsCalendarList.find((x) => x.id == e.target.value))}
+                >
                     {cannotFindConnectedEvent ? (
-                        <option value={selectedCalendarEvent}>Okänt event ({value})</option>
+                        <option value={value.id}>{value.label || `Okänt event {value.id}`}</option>
                     ) : null}
                     <option value="">Välj kalenderevent nedan</option>
                     <hr />
                     {bookingsCalendarList.map((x) => (
-                        <option key={x.id} value={x.key}>
+                        <option key={x.id} value={x.id} disabled={calendarEventIds.includes(x.id)}>
                             {x.label}
                         </option>
                     ))}
                 </Form.Select>
                 <Form.Text className="text-muted">
-                    <a
-                        href={bookingsCalendarList.find((x) => x.key == selectedCalendarEvent)?.link}
-                        target="_blank"
-                        rel="noreferrer"
-                    >
+                    <a href={selectedCalendarEvent?.link} target="_blank" rel="noreferrer">
                         Visa i Google Calender <FontAwesomeIcon icon={faExternalLinkAlt} />
                     </a>
                 </Form.Text>
@@ -336,7 +352,7 @@ const SelectCalendarEventModal: React.FC<SelectCalendarEventModalProps> = ({
                     disabled={!selectedCalendarEvent}
                     onClick={() => {
                         hide();
-                        onSubmit(selectedCalendarEvent);
+                        onSubmit(selectedCalendarEvent!.id);
                     }}
                 >
                     Spara
