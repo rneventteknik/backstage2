@@ -140,6 +140,12 @@ type EquipmentCalendarDayProps = {
     highlightCriteria?: (date: Date) => boolean;
 };
 
+// A day with many bookings can make the tooltip taller than the space both above and below the day, so it
+// is also kept inside the viewport vertically, even if that means covering the day it belongs to.
+const bookingsTooltipPopperConfig = {
+    modifiers: [{ name: 'preventOverflow', options: { altAxis: true } }],
+};
+
 const EquipmentCalendarDay: React.FC<EquipmentCalendarDayProps> = ({
     equipment,
     startDatetime,
@@ -231,10 +237,15 @@ const EquipmentCalendarDay: React.FC<EquipmentCalendarDayProps> = ({
             <div className="text-center py-2">
                 {maxNumberOfUnitsUsed === 0 ? (
                     <OverlayTrigger
-                        placement="left"
+                        placement="top"
+                        flip
                         overlay={
                             <Tooltip id="1">
-                                <strong>Alla {equipment.inventoryCount} st tillgängliga</strong>
+                                <strong>
+                                    {equipment.inventoryCount != null
+                                        ? `Alla ${equipment.inventoryCount} st tillgängliga`
+                                        : 'Inga ute'}
+                                </strong>
                             </Tooltip>
                         }
                     >
@@ -242,9 +253,11 @@ const EquipmentCalendarDay: React.FC<EquipmentCalendarDayProps> = ({
                     </OverlayTrigger>
                 ) : (
                     <OverlayTrigger
-                        placement="left"
+                        placement="top"
+                        flip
+                        popperConfig={bookingsTooltipPopperConfig}
                         overlay={
-                            <Tooltip id="1">
+                            <Tooltip id="1" className={styles.bookingsTooltip}>
                                 {bookings.map((booking) => (
                                     <div key={booking.id}>
                                         <div>{booking.name}</div>
