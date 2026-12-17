@@ -154,7 +154,7 @@ export const getDefaultListEntryFromEquipment = (
         discount: currency(0),
         isHidden: false,
         account: null,
-        isPacked: false,
+        numberOfUnitsPacked: 0,
         ...prices,
     };
 
@@ -391,7 +391,7 @@ export const importEquipmentEntries = (
             pricePerHour: x.pricePerHour,
             isHidden: x.isHidden,
             account: x.account,
-            isPacked: false,
+            numberOfUnitsPacked: 0,
         };
 
         nextEntryId -= 1;
@@ -677,4 +677,18 @@ export const getDefaultSelectedPrice = (prices: EquipmentPrice[]): EquipmentPric
     }
 
     return prices.reduce((minIdPrice, currentPrice) => (currentPrice.id < minIdPrice.id ? currentPrice : minIdPrice));
+};
+
+// The updates that pack the given number of units of the entries, filling each entry before the next. Only entries that
+// change are returned.
+export const getPackingUpdates = (entries: EquipmentListEntry[], numberOfUnitsPacked: number) => {
+    let remaining = numberOfUnitsPacked;
+
+    return entries
+        .map((entry) => {
+            const packed = Math.max(0, Math.min(entry.numberOfUnits, remaining));
+            remaining -= packed;
+            return { id: entry.id, numberOfUnitsPacked: packed };
+        })
+        .filter((update, i) => update.numberOfUnitsPacked !== entries[i].numberOfUnitsPacked);
 };

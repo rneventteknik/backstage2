@@ -11,16 +11,21 @@ import { toBookingViewModel } from '../../../../../lib/datetimeUtils';
 import Layout from '../../../../../components/layout/Layout';
 import Header from '../../../../../components/layout/Header';
 import { TableConfiguration, TableDisplay } from '../../../../../components/TableDisplay';
-import { EquipmentListEntry } from '../../../../../models/interfaces/EquipmentList';
-import { Button, Dropdown, DropdownButton } from 'react-bootstrap';
+import { EquipmentList, EquipmentListEntry } from '../../../../../models/interfaces/EquipmentList';
+import { Button, Dropdown, DropdownButton, Form, InputGroup } from 'react-bootstrap';
 import Link from 'next/link';
-import { faListCheck } from '@fortawesome/free-solid-svg-icons';
+import { faListCheck, faMinus, faPlus } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { saveListEntryApiCall } from '../../../../../lib/equipmentListUtils';
+import { getPackingUpdates, saveListEntryApiCall } from '../../../../../lib/equipmentListUtils';
+import { groupBy } from '../../../../../lib/utils';
 import { useNotifications } from '../../../../../lib/useNotifications';
 import { faCheckSquare } from '@fortawesome/free-regular-svg-icons';
 import { Role } from '../../../../../models/enums/Role';
 import { Status } from '../../../../../models/enums/Status';
+
+// A row on the packing list: all entries with the same equipment, wherever they are in the list, with their units added
+// up.
+type PackingListRow = EquipmentListEntry & { entries: EquipmentListEntry[]; isPacked: boolean };
 
 // eslint-disable-next-line react-hooks/rules-of-hooks
 export const getServerSideProps = useUserWithDefaultAccessAndWithSettings();
@@ -64,37 +69,45 @@ const BookingPage: React.FC<Props> = ({ user: currentUser, globalSettings }: Pro
     const allListEntries = [...list.listEntries, ...list.listHeadings.flatMap((x) => x.listEntries ?? [])];
     const readonly = currentUser.role === Role.READONLY || booking.status === Status.DONE;
 
-    const saveListEntry = async (isPacked: boolean, listEntryId: number, bookingId: number) => {
-        if (readonly) {
-            return;
-        }
-
-        const entry: Partial<EquipmentListEntry> = {
-            id: listEntryId,
-            isPacked: isPacked,
+    const packingListRows: PackingListRow[] = Object.values(
+        groupBy(allListEntries, (x) => (x.equipmentId ? 'equipment-' + x.equipmentId : 'entry-' + x.id)),
+    ).map((entries) => {
+        const numberOfUnits = entries.reduce((sum, x) => sum + x.numberOfUnits, 0);
+        const numberOfUnitsPacked = entries.reduce(
+            (sum, x) => sum + Math.min(x.numberOfUnitsPacked, x.numberOfUnits),
+            0,
+        );
+        return {
+            ...entries[0],
+            numberOfUnits,
+            numberOfUnitsPacked,
+            isPacked: numberOfUnitsPacked >= numberOfUnits,
+            entries,
         };
-        saveListEntryApiCall(entry, bookingId)
-            .then(() => {
-                showSaveSuccessNotification('Listan');
-                mutateList();
-            })
-            .catch((error: Error) => {
-                console.error(error);
-                showSaveFailedNotification('Listan');
-                mutateList();
-            });
-    };
+    });
 
-    const markAllAsPacked = () => {
-        if (readonly) {
+    // Saves packing changes to entries. The list is updated right away so the controls respond while the changes are
+    // saved.
+    const savePackingUpdates = (updates: Pick<EquipmentListEntry, 'id' | 'numberOfUnitsPacked'>[]) => {
+        if (readonly || updates.length === 0) {
             return;
         }
 
-        const entries = allListEntries.map((entry) => ({
-            id: entry.id,
-            isPacked: true,
-        }));
-        Promise.all(entries.map(async (entry) => saveListEntryApiCall(entry, booking.id)))
+        const updateEntry = (x: EquipmentListEntry) => {
+            const update = updates.find((u) => u.id === x.id);
+            return update ? { ...x, ...update } : x;
+        };
+        const updatedList: EquipmentList = {
+            ...list,
+            listEntries: list.listEntries.map(updateEntry),
+            listHeadings: list.listHeadings.map((heading) => ({
+                ...heading,
+                listEntries: heading.listEntries?.map(updateEntry),
+            })),
+        };
+        mutateList(updatedList, false);
+
+        Promise.all(updates.map((update) => saveListEntryApiCall(update, booking.id)))
             .then(() => {
                 showSaveSuccessNotification('Listan');
                 mutateList();
@@ -105,6 +118,9 @@ const BookingPage: React.FC<Props> = ({ user: currentUser, globalSettings }: Pro
                 mutateList();
             });
     };
+
+    const markAllAsPacked = () =>
+        savePackingUpdates(allListEntries.map((x) => ({ id: x.id, numberOfUnitsPacked: x.numberOfUnits })));
 
     // The page itself
     //
@@ -115,25 +131,33 @@ const BookingPage: React.FC<Props> = ({ user: currentUser, globalSettings }: Pro
         { link: '/bookings/' + booking.id, displayName: pageTitle },
     ];
 
-    const checkmarkDisplayFn = (entry: EquipmentListEntry) => (
+    const checkmarkDisplayFn = (row: PackingListRow) => (
         <div className="text-center">
             <input
                 type="checkbox"
-                checked={entry.isPacked}
+                checked={row.isPacked}
+                ref={(element) => {
+                    if (element) {
+                        element.indeterminate = !row.isPacked && row.numberOfUnitsPacked > 0;
+                    }
+                }}
                 disabled={readonly}
-                onChange={() => saveListEntry(!entry.isPacked, entry.id, booking.id)}
+                // Checking packs every unit, unchecking unpacks every unit.
+                onChange={() =>
+                    savePackingUpdates(getPackingUpdates(row.entries, row.isPacked ? 0 : row.numberOfUnits))
+                }
             />
         </div>
     );
 
-    const EquipmentEntryNameDisplayFn = (entry: EquipmentListEntry) => (
-        <div onClick={() => saveListEntry(!entry.isPacked, entry.id, booking.id)}>
-            {entry.name}
-            <div className="text-muted mb-0">{entry.description}</div>
+    const EquipmentEntryNameDisplayFn = (row: PackingListRow) => (
+        <div onClick={() => savePackingUpdates(getPackingUpdates(row.entries, row.isPacked ? 0 : row.numberOfUnits))}>
+            {row.name}
+            <div className="text-muted mb-0">{row.description}</div>
         </div>
     );
 
-    const tableSettings: TableConfiguration<EquipmentListEntry> = {
+    const tableSettings: TableConfiguration<PackingListRow> = {
         entityTypeDisplayName: '',
         defaultSortPropertyName: 'location',
         defaultSortAscending: true,
@@ -152,12 +176,60 @@ const BookingPage: React.FC<Props> = ({ user: currentUser, globalSettings }: Pro
                 key: 'count',
                 displayName: 'Antal',
                 getValue: (entry: EquipmentListEntry) => entry.numberOfUnits ?? '-',
-                getContentOverride: (entry: EquipmentListEntry) =>
-                    entry.numberOfUnits === null ? '-' : entry.numberOfUnits + ' st',
+                // How many units are packed, e.g. 3 / 5 st. Units of a row are packed one by one or all at once when
+                // typed. The input is recreated when the saved count changes, so it always starts from that count.
+                getContentOverride: (row: PackingListRow) =>
+                    row.numberOfUnits <= 1 ? (
+                        row.numberOfUnits + ' st'
+                    ) : (
+                        <InputGroup size="sm" className="flex-nowrap justify-content-center">
+                            <Button
+                                variant="outline-secondary"
+                                disabled={readonly || row.numberOfUnitsPacked <= 0}
+                                onClick={() =>
+                                    savePackingUpdates(getPackingUpdates(row.entries, row.numberOfUnitsPacked - 1))
+                                }
+                                aria-label="En färre packad"
+                            >
+                                <FontAwesomeIcon icon={faMinus} />
+                            </Button>
+                            <Form.Control
+                                key={row.numberOfUnitsPacked}
+                                type="text"
+                                inputMode="numeric"
+                                className="text-center"
+                                style={{ maxWidth: '3.5em' }}
+                                defaultValue={row.numberOfUnitsPacked}
+                                disabled={readonly}
+                                onFocus={(e) => e.target.select()}
+                                onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+                                onBlur={(e) => {
+                                    const typed = parseInt(e.target.value);
+                                    const value = isNaN(typed)
+                                        ? row.numberOfUnitsPacked
+                                        : Math.max(0, Math.min(row.numberOfUnits, typed));
+                                    e.target.value = value.toString();
+                                    savePackingUpdates(getPackingUpdates(row.entries, value));
+                                }}
+                                aria-label="Antal packade"
+                            />
+                            <InputGroup.Text>/&nbsp;{row.numberOfUnits}&nbsp;st</InputGroup.Text>
+                            <Button
+                                variant="outline-secondary"
+                                disabled={readonly || row.numberOfUnitsPacked >= row.numberOfUnits}
+                                onClick={() =>
+                                    savePackingUpdates(getPackingUpdates(row.entries, row.numberOfUnitsPacked + 1))
+                                }
+                                aria-label="En till packad"
+                            >
+                                <FontAwesomeIcon icon={faPlus} />
+                            </Button>
+                        </InputGroup>
+                    ),
                 getHeadingValue: (entry: EquipmentListEntry) =>
                     entry.numberOfUnits === null ? '-' : entry.numberOfUnits + ' st',
                 textAlignment: 'center',
-                columnWidth: 120,
+                columnWidth: 180,
                 disableSort: true,
             },
             {
@@ -202,7 +274,7 @@ const BookingPage: React.FC<Props> = ({ user: currentUser, globalSettings }: Pro
                     ))}
                 </DropdownButton>
             </Header>
-            <TableDisplay entities={allListEntries} configuration={{ ...tableSettings }} />
+            <TableDisplay entities={packingListRows} configuration={{ ...tableSettings }} />
         </Layout>
     );
 };

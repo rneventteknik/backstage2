@@ -118,6 +118,13 @@ export const validateEquipmentListEntryObjectionModel = (
     }
 
     if (
+        equipmentListEntry.numberOfUnitsPacked !== undefined &&
+        (!Number.isInteger(equipmentListEntry.numberOfUnitsPacked) || equipmentListEntry.numberOfUnitsPacked < 0)
+    ) {
+        return false;
+    }
+
+    if (
         equipmentListEntry.discount !== undefined &&
         (isNaN(equipmentListEntry.discount) || equipmentListEntry.discount < 0)
     ) {

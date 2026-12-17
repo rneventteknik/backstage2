@@ -307,7 +307,7 @@ export interface IEquipmentListEntryObjectionModel extends BaseObjectionModelWit
     discount: number;
     isHidden: boolean;
     account: string | null;
-    isPacked: boolean;
+    numberOfUnitsPacked: number;
 
     equipmentListId?: number | null;
     equipmentListHeadingId?: number | null;
@@ -355,7 +355,7 @@ export class EquipmentListEntryObjectionModel extends Model implements IEquipmen
     discount!: number;
     isHidden!: boolean;
     account!: string | null;
-    isPacked!: boolean;
+    numberOfUnitsPacked!: number;
 
     equipmentListId?: number | null;
     equipmentListHeadingId?: number | null;

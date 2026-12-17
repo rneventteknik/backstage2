@@ -112,7 +112,7 @@ const CopyEquipmentListEntriesModal: React.FC<Props> = ({ show, onHide, onImport
             pricePerUnit: x.pricePerUnit,
             isHidden: x.isHidden,
             account: x.account,
-            isPacked: false,
+            numberOfUnitsPacked: 0,
         };
 
         if (resetNames && x.equipment) {

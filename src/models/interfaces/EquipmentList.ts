@@ -42,7 +42,8 @@ export interface EquipmentListEntry extends BaseEntityWithName {
     discount: currency;
     isHidden: boolean;
     account: string | null;
-    isPacked: boolean;
+    // The entry is fully packed when this reaches numberOfUnits.
+    numberOfUnitsPacked: number;
 
     equipmentListId?: number | null;
     equipmentListHeadingId?: number | null;
