@@ -9,6 +9,7 @@ import { toInvoiceGroup } from './mappers/invoiceGroup';
 import { toSetting } from './mappers/setting';
 import { toSalaryGroup } from './mappers/salaryGroup';
 import { toCustomer } from './mappers/customer';
+import { toEquipmentListConflict, toEquipmentUsage } from './equipmentConflicts';
 
 // Since all fetchers follow the same pattern we have these two helper functions to
 // generate a fetcher for a specified mapper.
@@ -47,6 +48,9 @@ export const equipmentListsFetcher = generateListFetcher(toEquipmentList);
 
 export const bookingFetcher = generateFetcher(toBooking);
 export const bookingsFetcher = generateListFetcher(toBooking);
+
+export const equipmentConflictsFetcher = generateListFetcher(toEquipmentListConflict);
+export const equipmentUsageFetcher = generateFetcher(toEquipmentUsage);
 
 export const userFetcher = generateFetcher(toUser);
 export const usersFetcher = generateListFetcher(toUser);
