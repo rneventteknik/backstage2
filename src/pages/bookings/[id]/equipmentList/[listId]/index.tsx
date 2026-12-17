@@ -179,12 +179,12 @@ const BookingPage: React.FC<Props> = ({ user: currentUser, globalSettings }: Pro
                 // How many units are packed, e.g. 3 / 5 st. Units of a row are packed one by one or all at once when
                 // typed. The input is recreated when the saved count changes, so it always starts from that count.
                 getContentOverride: (row: PackingListRow) =>
-                    row.numberOfUnits <= 1 ? (
+                    row.numberOfUnits < 1 ? (
                         row.numberOfUnits + ' st'
                     ) : (
                         <InputGroup size="sm" className="flex-nowrap justify-content-center">
                             <Button
-                                variant="outline-secondary"
+                                variant={readonly || row.numberOfUnitsPacked <= 0 ? 'outline-secondary' : 'secondary'}
                                 disabled={readonly || row.numberOfUnitsPacked <= 0}
                                 onClick={() =>
                                     savePackingUpdates(getPackingUpdates(row.entries, row.numberOfUnitsPacked - 1))
@@ -215,7 +215,11 @@ const BookingPage: React.FC<Props> = ({ user: currentUser, globalSettings }: Pro
                             />
                             <InputGroup.Text>/&nbsp;{row.numberOfUnits}&nbsp;st</InputGroup.Text>
                             <Button
-                                variant="outline-secondary"
+                                variant={
+                                    readonly || row.numberOfUnitsPacked >= row.numberOfUnits
+                                        ? 'outline-secondary'
+                                        : 'secondary'
+                                }
                                 disabled={readonly || row.numberOfUnitsPacked >= row.numberOfUnits}
                                 onClick={() =>
                                     savePackingUpdates(getPackingUpdates(row.entries, row.numberOfUnitsPacked + 1))
