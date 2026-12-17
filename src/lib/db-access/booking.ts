@@ -64,6 +64,95 @@ export const fetchBookingSummariesForMcp = async (ids?: number[]): Promise<Booki
     return query;
 };
 
+export interface BookingSearchForMcp {
+    // Every word must match the name, the contact person name, the invoice number or the customer name.
+    searchString?: string;
+    statuses?: Status[];
+    bookingType?: BookingType;
+    ownerUserIds?: number[];
+    usageStartAfter?: Date;
+    usageEndBefore?: Date;
+    createdAfter?: Date;
+    createdBefore?: Date;
+    sortBy: 'created' | 'usageStart';
+    offset: number;
+    limit: number;
+}
+
+// One page of the ids of the matching bookings, and how many bookings match in total. Sorted newest first by creation
+// time or usage start, with bookings missing it last and id descending breaking ties. A booking's usage start and end
+// are the earliest and latest usage datetimes of its equipment lists, as in getBookingDates. Runs on both Postgres and
+// SQLite; SQLite stores datetimes as ISO strings, which compare in order.
+export const searchBookingIdsForMcp = async (
+    search: BookingSearchForMcp,
+): Promise<{ ids: number[]; total: number }> => {
+    ensureDatabaseIsInitialized();
+
+    const knex = BookingObjectionModel.knex();
+
+    const listDatetimes = knex('EquipmentList')
+        .select('bookingId', 'usageStartDatetime as datetime')
+        .unionAll(knex('EquipmentList').select('bookingId', 'usageEndDatetime as datetime'));
+    const usageDates = knex
+        .from(listDatetimes.as('list_datetimes'))
+        .select('bookingId')
+        .min('datetime as usageStart')
+        .max('datetime as usageEnd')
+        .whereNotNull('datetime')
+        .groupBy('bookingId')
+        .as('usage_dates');
+
+    const query = knex('Booking')
+        .leftJoin(usageDates, 'usage_dates.bookingId', 'Booking.id')
+        .select('Booking.id', knex.raw('COUNT(*) OVER () AS total'));
+
+    if (search.searchString?.trim()) {
+        const words = getPartialSearchStrings(search.searchString);
+        const comparison = getCaseInsensitiveComparisonKeyword();
+        query.where((anyColumn) => {
+            ['name', 'contactPersonName', 'invoiceNumber', 'customerName'].forEach((column) => {
+                anyColumn.orWhere((allWords) => {
+                    words.forEach((word) => allWords.andWhere(`Booking.${column}`, comparison, word));
+                });
+            });
+        });
+    }
+    if (search.statuses?.length) {
+        query.whereIn('Booking.status', search.statuses);
+    }
+    if (search.bookingType !== undefined) {
+        query.where('Booking.bookingType', search.bookingType);
+    }
+    if (search.ownerUserIds?.length) {
+        query.whereIn('Booking.ownerUserId', search.ownerUserIds);
+    }
+    if (search.usageStartAfter) {
+        query.where('usage_dates.usageStart', '>', search.usageStartAfter.toISOString());
+    }
+    if (search.usageEndBefore) {
+        query.where('usage_dates.usageEnd', '<', search.usageEndBefore.toISOString());
+    }
+    if (search.createdAfter) {
+        query.where('Booking.created', '>', search.createdAfter.toISOString());
+    }
+    if (search.createdBefore) {
+        query.where('Booking.created', '<', search.createdBefore.toISOString());
+    }
+
+    const sortColumn = search.sortBy === 'created' ? 'Booking.created' : 'usage_dates.usageStart';
+    const rows: { id: number | string; total: number | string }[] = await query
+        .orderByRaw('?? IS NULL', [sortColumn])
+        .orderBy(sortColumn, 'desc')
+        .orderBy('Booking.id', 'desc')
+        .offset(search.offset)
+        .limit(search.limit);
+
+    return {
+        ids: rows.map((row) => Number(row.id)),
+        total: rows.length > 0 ? Number(rows[0].total) : 0,
+    };
+};
+
 export const fetchBookingForMcp = async (id: number): Promise<BookingObjectionModel | undefined> => {
     ensureDatabaseIsInitialized();
 
