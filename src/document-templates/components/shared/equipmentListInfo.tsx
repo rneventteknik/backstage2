@@ -24,6 +24,7 @@ import { EquipmentListDateInfo } from './equipmentListDateInfo';
 import { getSortedList } from '../../../lib/sortUtils';
 import currency from 'currency.js';
 import { EquipmentListDiscountInfo } from './equipmentListDiscountInfo';
+import { EquipmentListOutInInfo } from './equipmentListOutInInfo';
 
 const styles = StyleSheet.create({
     ...commonStyles,
@@ -37,8 +38,14 @@ type Props = {
     list: EquipmentList;
     booking: Booking;
     showPrices: boolean;
+    showEquipmentOutIn?: boolean;
 };
-export const EquipmentListInfo: React.FC<Props> = ({ list, booking, showPrices }: Props) => {
+export const EquipmentListInfo: React.FC<Props> = ({
+    list,
+    booking,
+    showPrices,
+    showEquipmentOutIn = false,
+}: Props) => {
     const { t } = useTextResources();
 
     const wrapEntity = (entity: EquipmentListEntry | EquipmentListHeading, typeIdentifier: 'E' | 'H') => ({
@@ -57,6 +64,7 @@ export const EquipmentListInfo: React.FC<Props> = ({ list, booking, showPrices }
             <View style={styles.marginBottom}>
                 <Text style={styles.heading}>{list.name}</Text>
                 <EquipmentListDateInfo list={list} booking={booking} />
+                {showEquipmentOutIn ? <EquipmentListOutInInfo list={list} booking={booking} /> : null}
                 <EquipmentListDiscountInfo list={list} />
             </View>
 

@@ -9,6 +9,7 @@ import { EquipmentLocation } from '../../../models/interfaces/EquipmentLocation'
 import { getSortedList } from '../../../lib/sortUtils';
 import { Booking } from '../../../models/interfaces';
 import { EquipmentListDateInfo } from './equipmentListDateInfo';
+import { EquipmentListOutInInfo } from './equipmentListOutInInfo';
 
 const styles = StyleSheet.create({
     ...commonStyles,
@@ -36,6 +37,7 @@ export const EquipmentListPackingInfo: React.FC<Props> = ({ list, booking }: Pro
         <View style={styles.equipmentListSection}>
             <Text style={styles.heading}>{list.name}</Text>
             <EquipmentListDateInfo list={list} booking={booking} />
+            <EquipmentListOutInInfo list={list} booking={booking} />
 
             {uniqueEquipmentLocations.map((location) => (
                 <>

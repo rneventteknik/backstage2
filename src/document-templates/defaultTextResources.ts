@@ -13,6 +13,8 @@ export const defaultTextResources: Record<Language, Record<string, string>> = {
         'common.booking-info.days': 'Antal dagar',
         'common.booking-info.booking-gig': 'Arrangemang',
         'common.booking-info.booking-rental': 'Hyra',
+        'common.booking-info.equipment-out': 'Utlämning',
+        'common.booking-info.equipment-in': 'Återlämning',
 
         // Equipment list
         'common.equipment-list.table-header.specification': 'Specifikation',
@@ -114,6 +116,8 @@ export const defaultTextResources: Record<Language, Record<string, string>> = {
         'common.booking-info.days': 'Number of days',
         'common.booking-info.booking-gig': 'Event',
         'common.booking-info.booking-rental': 'Rental',
+        'common.booking-info.equipment-out': 'Pick-up',
+        'common.booking-info.equipment-in': 'Return',
 
         // Equipment list
         'common.equipment-list.table-header.specification': 'Item',

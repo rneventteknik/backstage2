@@ -1,6 +1,12 @@
 import { View, StyleSheet } from '@react-pdf/renderer';
 import React from 'react';
-import { allListsAreOneDay, allListsHaveSameDates, commonStyles } from '../../utils';
+import {
+    allListsAreOneDay,
+    allListsHaveSameDates,
+    allListsHaveSameEquipmentOutInDatetimes,
+    commonStyles,
+    getEquipmentOutInDisplayValues,
+} from '../../utils';
 import { Booking } from '../../../models/interfaces';
 import { useTextResources } from '../../useTextResources';
 import { Col, InfoItem } from './utils';
@@ -17,9 +23,15 @@ const styles = StyleSheet.create({
 
 type Props = {
     booking: Booking;
+    showEquipmentOutIn?: boolean;
 };
-export const BookingInfo: React.FC<Props> = ({ booking }: Props) => {
+export const BookingInfo: React.FC<Props> = ({ booking, showEquipmentOutIn = false }: Props) => {
     const { t, locale } = useTextResources();
+
+    const equipmentOutIn =
+        showEquipmentOutIn && allListsHaveSameEquipmentOutInDatetimes(booking) && booking.equipmentLists
+            ? getEquipmentOutInDisplayValues(booking.equipmentLists[0], booking, locale)
+            : null;
 
     return (
         <View style={styles.infoSection}>
@@ -38,6 +50,9 @@ export const BookingInfo: React.FC<Props> = ({ booking }: Props) => {
                         }
                     ></InfoItem>
                 ) : null}
+                {equipmentOutIn?.equipmentOut ? (
+                    <InfoItem title={t('common.booking-info.equipment-out')} content={equipmentOutIn.equipmentOut} />
+                ) : null}
             </Col>
             <Col>
                 <InfoItem
@@ -54,6 +69,9 @@ export const BookingInfo: React.FC<Props> = ({ booking }: Props) => {
                                 : 'common.misc.days-unit',
                         )}`}
                     ></InfoItem>
+                ) : null}
+                {equipmentOutIn?.equipmentIn ? (
+                    <InfoItem title={t('common.booking-info.equipment-in')} content={equipmentOutIn.equipmentIn} />
                 ) : null}
             </Col>
         </View>

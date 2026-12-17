@@ -1,5 +1,12 @@
 import { Font, StyleSheet } from '@react-pdf/renderer';
-import { getNumberOfDays } from '../lib/datetimeUtils';
+import {
+    formatDate,
+    formatDatetime,
+    getDisplayEndDatetime,
+    getNumberOfDays,
+    HasDatetimes,
+    hasTimeValues,
+} from '../lib/datetimeUtils';
 import { Booking } from '../models/interfaces';
 import { PricedEntity } from '../models/interfaces/BaseEntity';
 import { EquipmentListEntry } from '../models/interfaces/EquipmentList';
@@ -140,6 +147,34 @@ export const allListsHaveSameDates = (booking: Booking) =>
             list.usageEndDatetime?.getTime() === booking.equipmentLists[0]?.usageEndDatetime?.getTime() &&
             list.usageStartDatetime?.getTime() === booking.equipmentLists[0]?.usageStartDatetime?.getTime(),
     );
+
+// Only the custom equipment out/in times set on a list count here, not the usage dates they otherwise fall back to.
+export const allListsHaveSameEquipmentOutInDatetimes = (booking: Booking) =>
+    booking.equipmentLists &&
+    booking.equipmentLists.length > 0 &&
+    booking.equipmentLists.every(
+        (list) =>
+            booking.equipmentLists &&
+            list.equipmentOutDatetime?.getTime() === booking.equipmentLists[0]?.equipmentOutDatetime?.getTime() &&
+            list.equipmentInDatetime?.getTime() === booking.equipmentLists[0]?.equipmentInDatetime?.getTime(),
+    );
+
+export const getEquipmentOutInDisplayValues = (
+    list: HasDatetimes,
+    booking: Booking,
+    locale: 'sv-SE' | 'en-SE' = 'sv-SE',
+) => {
+    const withTimes = hasTimeValues(booking);
+    const format = (date: Date | null | undefined) =>
+        withTimes ? formatDatetime(date, '-', locale) : formatDate(date, '-', locale);
+
+    return {
+        equipmentOut: list.equipmentOutDatetime ? format(list.equipmentOutDatetime) : null,
+        equipmentIn: list.equipmentInDatetime
+            ? format(getDisplayEndDatetime(list.equipmentInDatetime, withTimes))
+            : null,
+    };
+};
 
 export const getTextResourcesFromGlobalSettings = (globalSettings: KeyValue[]) => ({
     sv: JSON.parse(getGlobalSetting('content.documentTextResources.sv', globalSettings, '{}')),

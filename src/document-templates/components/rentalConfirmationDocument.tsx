@@ -50,12 +50,18 @@ export const RentalConfirmationDocument: React.FC<Props> = ({ booking, globalSet
 
                 <Header title={t('rental-agreement.title')} subTitle={booking.name} globalSettings={globalSettings} />
 
-                <BookingInfo booking={booking} />
+                <BookingInfo booking={booking} showEquipmentOutIn />
 
                 <MainContent>
                     <View style={styles.flexGrow}>
                         {getSortedList(booking.equipmentLists ?? []).map((l) => (
-                            <EquipmentListInfo list={l} booking={booking} key={l.id} showPrices={showPrices} />
+                            <EquipmentListInfo
+                                list={l}
+                                booking={booking}
+                                key={l.id}
+                                showPrices={showPrices}
+                                showEquipmentOutIn
+                            />
                         ))}
                         {showPersonnelCosts ? <TimeEstimateListInfo booking={booking} showPrices={showPrices} /> : null}
                     </View>
