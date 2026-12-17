@@ -1,6 +1,181 @@
 import { Booking, BookingViewModel } from '../models/interfaces';
 import { EquipmentList } from '../models/interfaces/EquipmentList';
+import { KeyValue } from '../models/interfaces/KeyValue';
 import { uppercaseFirstLetter } from './utils';
+
+// Time zone
+//
+// All dates and times are displayed, entered and calculated in the time zone stored in the
+// system.timeZone setting (an IANA name, e.g. Europe/Stockholm). If the setting is missing or
+// invalid, the runtime's local time zone is used (the browser's on the client, the server's on
+// the server). The value is global for the whole app, so it is kept in module state: the client
+// sets it from the global settings in _app, the server whenever the settings are fetched.
+//
+export const timeZoneSettingKey = 'system.timeZone';
+
+let appTimeZone: string | undefined = undefined;
+
+export const isValidTimeZone = (timeZone: string | null | undefined): timeZone is string => {
+    if (!timeZone) {
+        return false;
+    }
+
+    try {
+        new Intl.DateTimeFormat('en-US', { timeZone });
+        return true;
+    } catch {
+        return false;
+    }
+};
+
+export const setAppTimeZone = (timeZone: string | null | undefined): void => {
+    const trimmed = timeZone?.trim();
+    appTimeZone = isValidTimeZone(trimmed) ? trimmed : undefined;
+};
+
+export const setAppTimeZoneFromSettings = (settings: KeyValue[] | null | undefined): void =>
+    setAppTimeZone(settings?.find((x) => x.key === timeZoneSettingKey)?.value);
+
+export const getAppTimeZone = (): string | undefined => appTimeZone;
+
+const withAppTimeZone = (options: Intl.DateTimeFormatOptions): Intl.DateTimeFormatOptions =>
+    appTimeZone ? { ...options, timeZone: appTimeZone } : options;
+
+export interface DateParts {
+    year: number;
+    month: number; // 1-12
+    day: number;
+    hour: number;
+    minute: number;
+    second: number;
+    millisecond: number;
+}
+
+const partsFormatters = new Map<string, Intl.DateTimeFormat>();
+const getPartsFormatter = (timeZone: string) => {
+    let formatter = partsFormatters.get(timeZone);
+    if (!formatter) {
+        formatter = new Intl.DateTimeFormat('en-US', {
+            timeZone,
+            hourCycle: 'h23',
+            year: 'numeric',
+            month: 'numeric',
+            day: 'numeric',
+            hour: 'numeric',
+            minute: 'numeric',
+            second: 'numeric',
+        });
+        partsFormatters.set(timeZone, formatter);
+    }
+    return formatter;
+};
+
+// Get the wall clock date and time of a date in the app time zone.
+export const getDateParts = (date: Date): DateParts => {
+    if (!appTimeZone) {
+        return {
+            year: date.getFullYear(),
+            month: date.getMonth() + 1,
+            day: date.getDate(),
+            hour: date.getHours(),
+            minute: date.getMinutes(),
+            second: date.getSeconds(),
+            millisecond: date.getMilliseconds(),
+        };
+    }
+
+    const parts = getPartsFormatter(appTimeZone).formatToParts(date);
+    const get = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((x) => x.type === type)?.value ?? 0);
+
+    return {
+        year: get('year'),
+        month: get('month'),
+        day: get('day'),
+        hour: get('hour'),
+        minute: get('minute'),
+        second: get('second'),
+        millisecond: date.getMilliseconds(),
+    };
+};
+
+// Offset (in ms) of the app time zone from UTC at the given instant.
+const getTimeZoneOffset = (timestamp: number): number => {
+    const wholeSecond = Math.floor(timestamp / 1000) * 1000;
+    const p = getDateParts(new Date(wholeSecond));
+    return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - wholeSecond;
+};
+
+// Create a date from a wall clock date and time in the app time zone. Out of range values roll
+// over, like they do for the Date constructor (e.g. day 32 becomes the next month).
+export const fromDateParts = (
+    year: number,
+    month: number,
+    day: number,
+    hour = 0,
+    minute = 0,
+    second = 0,
+    millisecond = 0,
+): Date => {
+    if (!appTimeZone) {
+        return new Date(year, month - 1, day, hour, minute, second, millisecond);
+    }
+
+    const wallClockAsUtc = Date.UTC(year, month - 1, day, hour, minute, second, millisecond);
+    const firstGuess = wallClockAsUtc - getTimeZoneOffset(wallClockAsUtc);
+    const correctedOffset = getTimeZoneOffset(firstGuess);
+
+    return new Date(wallClockAsUtc - correctedOffset);
+};
+
+// Parse a date or datetime string from a form field (e.g. "2024-05-01", "2024-05-01 14:00" or
+// "2024-05-01T14:00") as a wall clock time in the app time zone. Strings with an explicit offset
+// (or when no app time zone is set) are parsed by the Date constructor, as before. May return an
+// invalid date, just like the Date constructor.
+export const parseDatetime = (datetimeString: string | null | undefined): Date => {
+    if (!appTimeZone || !datetimeString) {
+        return new Date(datetimeString ?? '');
+    }
+
+    const match = datetimeString
+        .trim()
+        .match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3})\d*)?)?)?$/);
+
+    if (!match) {
+        return new Date(datetimeString);
+    }
+
+    const [, year, month, day, hour, minute, second, fraction] = match;
+    return fromDateParts(
+        Number(year),
+        Number(month),
+        Number(day),
+        Number(hour ?? 0),
+        Number(minute ?? 0),
+        Number(second ?? 0),
+        Number((fraction ?? '0').padEnd(3, '0')),
+    );
+};
+
+export const parseDatetimeOrUndefined = (datetimeString: string | null | undefined): Date | undefined => {
+    if (!datetimeString) {
+        return undefined;
+    }
+
+    const datetime = parseDatetime(datetimeString);
+    return isNaN(datetime.getTime()) ? undefined : datetime;
+};
+
+export const startOfDay = (date: Date): Date => {
+    const p = getDateParts(date);
+    return fromDateParts(p.year, p.month, p.day);
+};
+
+// Monday 00:00 of the week the date is in.
+export const startOfWeek = (date: Date): Date => {
+    const p = getDateParts(date);
+    const weekday = new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay();
+    return fromDateParts(p.year, p.month, p.day - ((weekday + 6) % 7));
+};
 
 // Date/Time formatters
 //
@@ -58,31 +233,31 @@ export const formatDatetime = (
     date: Date | null | undefined,
     defaultValue = '-',
     locale: 'sv-SE' | 'en-SE' = 'sv-SE',
-): string => (date ? date.toLocaleString(locale, datetimeFormatOptions) : defaultValue);
+): string => (date ? date.toLocaleString(locale, withAppTimeZone(datetimeFormatOptions)) : defaultValue);
 
 export const formatDate = (
     date: Date | null | undefined,
     defaultValue = '-',
     locale: 'sv-SE' | 'en-SE' = 'sv-SE',
-): string => (date ? date.toLocaleString(locale, dateFormatOptions) : defaultValue);
+): string => (date ? date.toLocaleString(locale, withAppTimeZone(dateFormatOptions)) : defaultValue);
 
 export const formatWeekDay = (
     date: Date | null | undefined,
     defaultValue = '-',
     locale: 'sv-SE' | 'en-SE' = 'sv-SE',
-): string => (date ? date.toLocaleString(locale, weekdayFormatOptions) : defaultValue);
+): string => (date ? date.toLocaleString(locale, withAppTimeZone(weekdayFormatOptions)) : defaultValue);
 
 export const formatTime = (
     date: Date | null | undefined,
     defaultValue = '-',
     locale: 'sv-SE' | 'en-SE' = 'sv-SE',
-): string => (date ? date.toLocaleTimeString(locale, timeFormatOptions) : defaultValue);
+): string => (date ? date.toLocaleTimeString(locale, withAppTimeZone(timeFormatOptions)) : defaultValue);
 
 export const formatDatetimeForForm = (
     date: Date | null | undefined,
     defaultValue = '-',
     locale: 'sv-SE' | 'en-SE' = 'sv-SE',
-): string => (date ? date.toLocaleString(locale, datetimeFormFormatOptions) : defaultValue);
+): string => (date ? date.toLocaleString(locale, withAppTimeZone(datetimeFormFormatOptions)) : defaultValue);
 
 export const formatDatetimeForAnalyticsExport = (date: Date | null | undefined): string | null =>
     date ? date.toISOString() : null;
@@ -91,19 +266,20 @@ export const formatDateForForm = (
     date: Date | null | undefined,
     defaultValue = '-',
     locale: 'sv-SE' | 'en-SE' = 'sv-SE',
-): string => (date ? date.toLocaleString(locale, dateFormFormatOptions) : defaultValue);
+): string => (date ? date.toLocaleString(locale, withAppTimeZone(dateFormFormatOptions)) : defaultValue);
 
 export const formatMonthYear = (
     date: Date | null | undefined,
     defaultValue = '-',
     locale: 'sv-SE' | 'en-SE' = 'sv-SE',
-): string => (date ? uppercaseFirstLetter(date.toLocaleString(locale, monthYearFormatOptions)) : defaultValue);
+): string =>
+    date ? uppercaseFirstLetter(date.toLocaleString(locale, withAppTimeZone(monthYearFormatOptions))) : defaultValue;
 
 export const formatDatetimeWithYear = (
     date: Date | null | undefined,
     defaultValue = '-',
     locale: 'sv-SE' | 'en-SE' = 'sv-SE',
-): string => (date ? date.toLocaleString(locale, datetimeYearFormatOptions) : defaultValue);
+): string => (date ? date.toLocaleString(locale, withAppTimeZone(datetimeYearFormatOptions)) : defaultValue);
 
 // Check if value is a valid date
 //
@@ -126,17 +302,17 @@ export const toDatetimeOrUndefined = (datetimeString: string | null | undefined)
     return datetime;
 };
 
-// JS has no build in way to calculate week number.
+// JS has no build in way to calculate week number. The calculation is done in UTC on the calendar
+// date in the app time zone, so it is not affected by DST.
 export const getWeekNumber = (date: Date) => {
-    // Make a copy of date and set time to 0
-    const temp = new Date(date);
-    temp.setHours(0, 0, 0, 0);
+    const p = getDateParts(date);
+    const temp = new Date(Date.UTC(p.year, p.month - 1, p.day));
     // Thursday in current week decides the year.
-    temp.setDate(temp.getDate() + 3 - ((temp.getDay() + 6) % 7));
+    temp.setUTCDate(temp.getUTCDate() + 3 - ((temp.getUTCDay() + 6) % 7));
     // January 4 is always in week 1.
-    const week1 = new Date(temp.getFullYear(), 0, 4);
+    const week1 = new Date(Date.UTC(temp.getUTCFullYear(), 0, 4));
     // Adjust to Thursday in week 1 and count number of weeks from date to week1.
-    return 1 + Math.round(((temp.getTime() - week1.getTime()) / 86400000 - 3 + ((week1.getDay() + 6) % 7)) / 7);
+    return 1 + Math.round(((temp.getTime() - week1.getTime()) / 86400000 - 3 + ((week1.getUTCDay() + 6) % 7)) / 7);
 };
 
 // Equipment lists
@@ -260,24 +436,27 @@ export const addDays = <T extends Date | undefined>(date: T, days: number) => {
     if (!date) {
         return date;
     }
-    const dateCopy = new Date(date);
-    dateCopy.setDate(dateCopy.getDate() + days);
-    return dateCopy;
+    const p = getDateParts(date);
+    return fromDateParts(p.year, p.month, p.day + days, p.hour, p.minute, p.second, p.millisecond);
 };
 
 export const addHours = <T extends Date | undefined>(date: T, hours: number) => {
     if (!date) {
         return date;
     }
-    const dateCopy = new Date(date);
-    dateCopy.setHours(dateCopy.getHours() + hours);
-    return dateCopy;
+    const p = getDateParts(date);
+    return fromDateParts(p.year, p.month, p.day, p.hour + hours, p.minute, p.second, p.millisecond);
 };
 
 // Display helper functions
 //
-export const timeIsMidnight = (datetime?: Date | null) =>
-    datetime && datetime.getHours() == 0 && datetime.getMinutes() == 0;
+export const timeIsMidnight = (datetime?: Date | null) => {
+    if (!datetime) {
+        return datetime;
+    }
+    const p = getDateParts(datetime);
+    return p.hour == 0 && p.minute == 0;
+};
 
 export const hasTimeValues = (booking: Booking) =>
     booking.equipmentLists?.some(
