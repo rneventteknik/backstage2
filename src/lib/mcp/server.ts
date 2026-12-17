@@ -5,9 +5,13 @@ import { Status } from '../../models/enums/Status';
 import { BookingViewModel, Equipment } from '../../models/interfaces';
 import { toBookingViewModel } from '../datetimeUtils';
 import { EquipmentConflictStatus } from '../equipmentConflicts';
-import { filterBookings, groupBookingsByEquipmentUsageTime } from '../bookingFilters';
-import { searchBookings } from '../db-access';
-import { fetchBookingForMcp, fetchBookingSummariesForMcp, fetchBookingsForEquipment } from '../db-access/booking';
+import { groupBookingsByEquipmentUsageTime } from '../bookingFilters';
+import {
+    fetchBookingForMcp,
+    fetchBookingSummariesForMcp,
+    fetchBookingsForEquipment,
+    searchBookingIdsForMcp,
+} from '../db-access/booking';
 import {
     fetchEquipmentConflictsForBooking,
     fetchEquipmentUnitsPerBooking,
@@ -32,13 +36,10 @@ import { toSwedishKeys } from './swedishKeys';
 
 const DEFAULT_PAGE_SIZE = 25;
 const MAX_PAGE_SIZE = 100;
-// searchBookings returns the most recently updated matches first, so this bounds how far back a free-text search reaches.
-const SEARCH_RESULT_LIMIT = 1000;
 // Equipment search is only used to find matching ids within the full equipment list, so it can include all matches.
 const EQUIPMENT_SEARCH_RESULT_LIMIT = 10000;
 
 const SORT_BY_OPTIONS = ['created', 'usageStart'] as const;
-type SortBy = (typeof SORT_BY_OPTIONS)[number];
 
 // Filters take the same Swedish display names as the response data, e.g. 'Bokad' or 'Gigg'.
 const statusByName = new Map(
@@ -50,34 +51,6 @@ const bookingTypeByName = new Map(
 const statusNames = [...statusByName.keys()] as [string, ...string[]];
 const bookingTypeNames = [...bookingTypeByName.keys()] as [string, ...string[]];
 const [draftName, bookedName, doneName, canceledName] = statusNames;
-
-const getSortDatetime = (booking: BookingViewModel, sortBy: SortBy): Date | undefined => {
-    switch (sortBy) {
-        case 'created':
-            return booking.created;
-        case 'usageStart':
-            return booking.usageStartDatetime;
-    }
-};
-
-// Newest first; bookings missing the sort datetime go last. Id descending breaks ties.
-const compareBookingsBy =
-    (sortBy: SortBy) =>
-    (a: BookingViewModel, b: BookingViewModel): number => {
-        const aDate = getSortDatetime(a, sortBy);
-        const bDate = getSortDatetime(b, sortBy);
-        if (!aDate && !bDate) {
-            return b.id - a.id;
-        }
-        if (!aDate) {
-            return 1;
-        }
-        if (!bDate) {
-            return -1;
-        }
-        const diff = bDate.getTime() - aDate.getTime();
-        return diff !== 0 ? diff : b.id - a.id;
-    };
 
 // The bookings with the given ids, with their owners and equipment lists (without rows), by id.
 const fetchBookingViewModelsForMcp = async (ids: number[]): Promise<Map<number, BookingViewModel>> => {
@@ -182,10 +155,9 @@ export const createMcpServer = (ctx: McpRequestContext): McpServer => {
             description:
                 'Search and list bookings, newest first by creation time by default (sortBy=created). Without a ' +
                 'query all bookings matching the filters are listed. The query matches booking name, contact ' +
-                'person name, invoice number and customer name, and every word must match. A query searches the ' +
-                `${SEARCH_RESULT_LIMIT} most recently updated matching bookings. Use from/to to filter on usage ` +
-                'dates and createdFrom/createdTo to filter on creation time. Use get_booking for full details on ' +
-                'a booking. Field names and values are in Swedish, matching the Backstage2 user interface.\n\n' +
+                'person name, invoice number and customer name, and every word must match. Use from/to to filter on ' +
+                'usage dates and createdFrom/createdTo to filter on creation time. Use get_booking for full details ' +
+                'on a booking. Field names and values are in Swedish, matching the Backstage2 user interface.\n\n' +
                 `Booking statuses: ${draftName} (draft, not yet confirmed), ${bookedName} (confirmed), ` +
                 `${doneName} (finished, possibly still to be invoiced) and ${canceledName} (cancelled). Active ` +
                 `bookings are those with status ${draftName} or ${bookedName}, so filter with status ` +
@@ -207,8 +179,7 @@ export const createMcpServer = (ctx: McpRequestContext): McpServer => {
                     .optional()
                     .describe(
                         'Only include bookings whose responsible member (ansvarigMedlem) matches one of these name ' +
-                            'tags (e.g. "PJ") or names, as listed in ansvarigMedlem. Like the other filters, it is applied to the ' +
-                            `${SEARCH_RESULT_LIMIT} bookings a query searches.`,
+                            'tags (e.g. "PJ") or names, as listed in ansvarigMedlem.',
                     ),
                 from: z.iso.date().optional().describe('Only include bookings whose usage starts after this date'),
                 to: z.iso.date().optional().describe('Only include bookings whose usage ends before this date'),
@@ -246,27 +217,31 @@ export const createMcpServer = (ctx: McpRequestContext): McpServer => {
             pageSize,
             offset,
         }) => {
-            const [bookings, resolvedUsers] = await Promise.all([
-                query?.trim() ? searchBookings(query, SEARCH_RESULT_LIMIT) : fetchBookingSummariesForMcp(),
-                responsibleUser?.length ? resolveUserIds(responsibleUser, canSeePii) : undefined,
-            ]);
+            const resolvedUsers = responsibleUser?.length
+                ? await resolveUserIds(responsibleUser, canSeePii)
+                : undefined;
 
             if (resolvedUsers && 'error' in resolvedUsers) {
                 return toErrorResult(resolvedUsers.error);
             }
 
-            const matchingBookings = filterBookings(bookings.map(toBooking).map(toBookingViewModel), {
-                userIds: resolvedUsers?.userIds,
+            const { ids, total } = await searchBookingIdsForMcp({
+                searchString: query,
                 statuses: status?.map((name) => statusByName.get(name)!),
                 bookingType: bookingType !== undefined ? bookingTypeByName.get(bookingType) : undefined,
-                startDate: from ? new Date(from) : undefined,
-                endDate: to ? new Date(to) : undefined,
-                createdFrom: createdFrom ? new Date(createdFrom) : undefined,
-                createdTo: createdTo ? new Date(createdTo) : undefined,
-            }).sort(compareBookingsBy(sortBy));
+                ownerUserIds: resolvedUsers?.userIds,
+                usageStartAfter: from ? new Date(from) : undefined,
+                usageEndBefore: to ? new Date(to) : undefined,
+                createdAfter: createdFrom ? new Date(createdFrom) : undefined,
+                createdBefore: createdTo ? new Date(createdTo) : undefined,
+                sortBy,
+                offset,
+                limit: pageSize,
+            });
 
-            const page = matchingBookings.slice(offset, offset + pageSize);
-            const nextOffset = offset + pageSize < matchingBookings.length ? offset + pageSize : null;
+            const bookingsById = await fetchBookingViewModelsForMcp(ids);
+            const page = ids.map((id) => bookingsById.get(id)).filter((x): x is BookingViewModel => !!x);
+            const nextOffset = offset + pageSize < total ? offset + pageSize : null;
 
             return toJsonResult(toMcpBookingSearchResult(page, nextOffset, canSeePii));
         },
