@@ -174,17 +174,21 @@ ORDER BY
 const datetimeParameter = (name: string) =>
     getDatabaseType() === 'postgres' ? `CAST(:${name} AS timestamptz)` : `:${name}`;
 
-const equipmentUsageQuery = () => `${usageCtes(
-    'SELECT CAST(:equipmentId AS INTEGER) AS equipment_id',
-    `SELECT
-        1 AS subject_id,
-        CAST(:equipmentId AS INTEGER) AS equipment_id,
-        CAST(NULL AS INTEGER) AS list_id,
-        ${datetimeParameter('from')} AS from_at,
-        ${datetimeParameter('to')} AS to_at,
-        CAST(NULL AS INTEGER) AS own_booking_id,
-        CAST(NULL AS INTEGER) AS excluded_list_id`,
-)}
+// The usage of one equipment during a period, open-ended when from or to is null.
+const singleEquipmentUsageCtes = () =>
+    usageCtes(
+        'SELECT CAST(:equipmentId AS INTEGER) AS equipment_id',
+        `SELECT
+            1 AS subject_id,
+            CAST(:equipmentId AS INTEGER) AS equipment_id,
+            CAST(NULL AS INTEGER) AS list_id,
+            ${datetimeParameter('from')} AS from_at,
+            ${datetimeParameter('to')} AS to_at,
+            CAST(NULL AS INTEGER) AS own_booking_id,
+            CAST(NULL AS INTEGER) AS excluded_list_id`,
+    );
+
+const equipmentUsageQuery = () => `${singleEquipmentUsageCtes()}
 SELECT us.*, bp.units AS booking_units, p.units AS max_units
 FROM usage us
 JOIN booking_peaks bp ON bp.subject_id = us.subject_id AND bp.booking_id = us.booking_id
@@ -192,17 +196,7 @@ JOIN peaks p ON p.subject_id = us.subject_id
 ORDER BY us.out_at, us.booking_id, us.sort_index, us.list_id`;
 
 // Same as equipmentUsageQuery, but only with the peaks per booking, which is much cheaper over long periods.
-const equipmentUsagePerBookingQuery = () => `${usageCtes(
-    'SELECT CAST(:equipmentId AS INTEGER) AS equipment_id',
-    `SELECT
-        1 AS subject_id,
-        CAST(:equipmentId AS INTEGER) AS equipment_id,
-        CAST(NULL AS INTEGER) AS list_id,
-        ${datetimeParameter('from')} AS from_at,
-        ${datetimeParameter('to')} AS to_at,
-        CAST(NULL AS INTEGER) AS own_booking_id,
-        CAST(NULL AS INTEGER) AS excluded_list_id`,
-)}
+const equipmentUsagePerBookingQuery = () => `${singleEquipmentUsageCtes()}
 SELECT booking_id, units FROM booking_peaks`;
 
 type RawRow = Record<string, unknown>;
