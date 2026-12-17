@@ -29,12 +29,17 @@ export const EquipmentListOutInInfo: React.FC<Props> = ({ list, booking }: Props
 
     return (
         <Text style={styles.italic}>
-            {[
-                equipmentOut ? `${t('common.booking-info.equipment-out')}: ${equipmentOut}` : null,
-                equipmentIn ? `${t('common.booking-info.equipment-in')}: ${equipmentIn}` : null,
-            ]
-                .filter(Boolean)
-                .join('   ')}
+            {equipmentOut ? (
+                <>
+                    <Text style={styles.bold}>{t('common.booking-info.equipment-out')}:</Text> {equipmentOut}
+                </>
+            ) : null}
+            {equipmentOut && equipmentIn ? '   ' : null}
+            {equipmentIn ? (
+                <>
+                    <Text style={styles.bold}>{t('common.booking-info.equipment-in')}:</Text> {equipmentIn}
+                </>
+            ) : null}
         </Text>
     );
 };
