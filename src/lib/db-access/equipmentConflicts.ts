@@ -26,18 +26,24 @@ import {
 // during each subject's period (usage) and the most units they use at the same time, in total (peaks) and per
 // booking (booking_peaks).
 const usageCtes = (equipmentSql: string, subjectsSql: string) => `
-WITH relevant_equipment AS (
+WITH relevant_equipment AS MATERIALIZED (
     ${equipmentSql}
 ),
-list_units AS (
-    SELECT
-        COALESCE(e."equipmentListId", h."equipmentListId") AS list_id,
-        e."equipmentId" AS equipment_id,
-        COALESCE(SUM(e."numberOfUnits"), 0) AS units
+list_rows AS (
+    -- Rows directly on a list and rows under a heading are read separately, so both can use their indexes.
+    SELECT e."equipmentListId" AS list_id, e."equipmentId" AS equipment_id, e."numberOfUnits" AS units
     FROM "EquipmentListEntry" e
-    LEFT JOIN "EquipmentListHeading" h ON h.id = e."equipmentListHeadingId"
+    WHERE e."equipmentId" IN (SELECT equipment_id FROM relevant_equipment) AND e."equipmentListId" IS NOT NULL
+    UNION ALL
+    SELECT h."equipmentListId", e."equipmentId", e."numberOfUnits"
+    FROM "EquipmentListEntry" e
+    JOIN "EquipmentListHeading" h ON h.id = e."equipmentListHeadingId"
     WHERE e."equipmentId" IN (SELECT equipment_id FROM relevant_equipment)
-    GROUP BY COALESCE(e."equipmentListId", h."equipmentListId"), e."equipmentId"
+),
+list_units AS (
+    SELECT list_id, equipment_id, COALESCE(SUM(units), 0) AS units
+    FROM list_rows
+    GROUP BY list_id, equipment_id
 ),
 list_usage AS (
     SELECT
@@ -70,59 +76,47 @@ usage AS (
         AND (s.from_at IS NULL OR u.in_at >= s.from_at)
         AND (:includeCancelled = 1 OR u.booking_status <> :canceled OR u.booking_id = s.own_booking_id)
 ),
+-- The units in use when each list is handed out, in total and by the list's own booking. The most units used at the same
+-- time is the largest of these, since the number of units can only increase when a list is handed out.
+at_start AS (
+    SELECT
+        p.subject_id,
+        p.booking_id,
+        SUM(o.units) AS units,
+        SUM(CASE WHEN o.booking_id = p.booking_id THEN o.units ELSE 0 END) AS booking_units
+    FROM usage p
+    JOIN usage o
+        ON o.subject_id = p.subject_id
+        AND o.out_at <= p.out_at
+        AND o.in_at >= p.out_at
+    GROUP BY p.subject_id, p.booking_id, p.list_id
+),
 peaks AS (
-    SELECT subject_id, MAX(units) AS units
-    FROM (
-        SELECT p.subject_id, p.list_id, SUM(o.units) AS units
-        FROM usage p
-        JOIN usage o
-            ON o.subject_id = p.subject_id
-            AND o.out_at <= p.out_at
-            AND o.in_at >= p.out_at
-        GROUP BY p.subject_id, p.list_id
-    ) units_at_out
-    GROUP BY subject_id
+    SELECT subject_id, MAX(units) AS units FROM at_start GROUP BY subject_id
 ),
 booking_peaks AS (
-    SELECT subject_id, booking_id, MAX(units) AS units
-    FROM (
-        SELECT p.subject_id, p.booking_id, p.list_id, SUM(o.units) AS units
-        FROM usage p
-        JOIN usage o
-            ON o.subject_id = p.subject_id
-            AND o.booking_id = p.booking_id
-            AND o.out_at <= p.out_at
-            AND o.in_at >= p.out_at
-        GROUP BY p.subject_id, p.booking_id, p.list_id
-    ) units_at_out
-    GROUP BY subject_id, booking_id
+    SELECT subject_id, booking_id, MAX(booking_units) AS units FROM at_start GROUP BY subject_id, booking_id
 )`;
-
-// The lists in usage, with the peak of their booking. The subject's own booking comes first.
-const usageSelect = `
-SELECT us.*, bp.units AS booking_units
-FROM usage us
-JOIN booking_peaks bp ON bp.subject_id = us.subject_id AND bp.booking_id = us.booking_id
-ORDER BY
-    us.subject_id,
-    CASE WHEN us.booking_id = us.own_booking_id THEN 0 ELSE 1 END,
-    us.out_at,
-    us.booking_id,
-    us.sort_index,
-    us.list_id`;
 
 // Every equipment with an inventory count on every list in the booking, checked against the other lists using it
 // during the list.
 const bookingConflictCtes = usageCtes(
-    `SELECT DISTINCT e."equipmentId" AS equipment_id
+    `SELECT e."equipmentId" AS equipment_id
     FROM "EquipmentListEntry" e
-    LEFT JOIN "EquipmentListHeading" h ON h.id = e."equipmentListHeadingId"
-    JOIN "EquipmentList" l ON l.id = COALESCE(e."equipmentListId", h."equipmentListId")
+    JOIN "EquipmentList" l ON l.id = e."equipmentListId"
+    WHERE l."bookingId" = :bookingId AND e."equipmentId" IS NOT NULL
+    UNION
+    SELECT e."equipmentId"
+    FROM "EquipmentListEntry" e
+    JOIN "EquipmentListHeading" h ON h.id = e."equipmentListHeadingId"
+    JOIN "EquipmentList" l ON l.id = h."equipmentListId"
     WHERE l."bookingId" = :bookingId AND e."equipmentId" IS NOT NULL`,
     `SELECT
         ROW_NUMBER() OVER (ORDER BY u.list_id, u.equipment_id) AS subject_id,
         u.equipment_id,
         u.list_id,
+        u.units,
+        u.sort_index AS list_sort_index,
         u.out_at AS from_at,
         u.in_at AS to_at,
         u.booking_id AS own_booking_id,
@@ -132,30 +126,49 @@ const bookingConflictCtes = usageCtes(
     WHERE u.booking_id = :bookingId AND eq."inventoryCount" IS NOT NULL`,
 );
 
+// One row per overlapping list, or one row without a list when nothing overlaps. The first columns describe the checked
+// list and equipment and are the same on all rows of a subject.
 const bookingConflictsQuery = `${bookingConflictCtes}
 SELECT
     s.subject_id,
-    s.own_booking_id AS booking_id,
-    s.list_id,
-    s.equipment_id,
+    s.own_booking_id AS checked_booking_id,
+    s.list_id AS checked_list_id,
+    s.equipment_id AS checked_equipment_id,
+    s.units AS checked_units,
     eq.name AS equipment_name,
     eq."inventoryCount" AS inventory_count,
-    c.units,
     COALESCE(p.units, 0) AS units_used_by_others,
     CASE
-        WHEN c.units > eq."inventoryCount" THEN :exceedsInventory
-        WHEN c.units + COALESCE(p.units, 0) > eq."inventoryCount" THEN :conflict
+        WHEN s.units > eq."inventoryCount" THEN :exceedsInventory
+        WHEN s.units + COALESCE(p.units, 0) > eq."inventoryCount" THEN :conflict
         WHEN COALESCE(p.units, 0) > 0 THEN :shared
         ELSE :none
-    END AS status
+    END AS status,
+    us.list_id,
+    us.list_name,
+    us.rental_status,
+    us.booking_id,
+    us.booking_name,
+    us.booking_status,
+    us.out_at,
+    us.in_at,
+    us.units,
+    bp.units AS booking_units
 FROM subjects s
-JOIN list_usage c ON c.list_id = s.list_id AND c.equipment_id = s.equipment_id
 JOIN "Equipment" eq ON eq.id = s.equipment_id
 LEFT JOIN peaks p ON p.subject_id = s.subject_id
-ORDER BY c.sort_index, s.list_id, eq.name, s.equipment_id`;
-
-const bookingConflictsUsageQuery = `${bookingConflictCtes}
-${usageSelect}`;
+LEFT JOIN usage us ON us.subject_id = s.subject_id
+LEFT JOIN booking_peaks bp ON bp.subject_id = us.subject_id AND bp.booking_id = us.booking_id
+ORDER BY
+    s.list_sort_index,
+    s.list_id,
+    eq.name,
+    s.equipment_id,
+    CASE WHEN us.booking_id = s.own_booking_id THEN 0 ELSE 1 END,
+    us.out_at,
+    us.booking_id,
+    us.sort_index,
+    us.list_id`;
 
 // Postgres needs the type of a datetime parameter that is not compared to a column directly.
 const datetimeParameter = (name: string) =>
@@ -206,7 +219,7 @@ const runQuery = async (sql: string, bindings: Bindings): Promise<RawRow[]> => {
 const toDate = (value: unknown) => (value instanceof Date ? value : new Date(value as string));
 const toNumber = (value: unknown) => Number(value);
 
-// Groups the rows of usageSelect into bookings, keeping their order.
+// Groups rows with a list into bookings, keeping their order.
 const toEquipmentUsageBookings = (rows: RawRow[]): EquipmentUsageBooking[] => {
     const bookings = new Map<number, EquipmentUsageBooking>();
     rows.forEach((row) => {
@@ -243,32 +256,29 @@ const groupBySubject = (rows: RawRow[]) => {
 // The conflict status of every equipment with an inventory count on every list in the booking with equipment out and
 // in datetimes, ordered like the lists.
 export const fetchEquipmentConflictsForBooking = async (bookingId: number): Promise<EquipmentListConflict[]> => {
-    const [rows, usageRows] = await Promise.all([
-        runQuery(bookingConflictsQuery, {
-            bookingId,
-            exceedsInventory: EquipmentConflictStatus.EXCEEDS_INVENTORY,
-            conflict: EquipmentConflictStatus.CONFLICT,
-            shared: EquipmentConflictStatus.SHARED,
-            none: EquipmentConflictStatus.NONE,
-        }),
-        runQuery(bookingConflictsUsageQuery, { bookingId }),
-    ]);
-    const usageRowsBySubject = groupBySubject(usageRows);
+    const rows = await runQuery(bookingConflictsQuery, {
+        bookingId,
+        exceedsInventory: EquipmentConflictStatus.EXCEEDS_INVENTORY,
+        conflict: EquipmentConflictStatus.CONFLICT,
+        shared: EquipmentConflictStatus.SHARED,
+        none: EquipmentConflictStatus.NONE,
+    });
 
-    return rows.map((row) => {
-        const numberOfUnits = toNumber(row.units);
+    return [...groupBySubject(rows).values()].map((subjectRows) => {
+        const row = subjectRows[0];
+        const numberOfUnits = toNumber(row.checked_units);
         const unitsUsedByOthers = toNumber(row.units_used_by_others);
         return {
-            bookingId: toNumber(row.booking_id),
-            equipmentListId: toNumber(row.list_id),
-            equipmentId: toNumber(row.equipment_id),
+            bookingId: toNumber(row.checked_booking_id),
+            equipmentListId: toNumber(row.checked_list_id),
+            equipmentId: toNumber(row.checked_equipment_id),
             equipmentName: row.equipment_name as string,
             inventoryCount: toNumber(row.inventory_count),
             numberOfUnits,
             unitsUsedByOthers,
             maxUnitsUsed: numberOfUnits + unitsUsedByOthers,
             status: row.status as EquipmentConflictStatus,
-            overlappingBookings: toEquipmentUsageBookings(usageRowsBySubject.get(toNumber(row.subject_id)) ?? []),
+            overlappingBookings: toEquipmentUsageBookings(subjectRows.filter((x) => x.list_id != null)),
         };
     });
 };
