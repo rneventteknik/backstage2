@@ -310,6 +310,13 @@ export const fetchFirstBookingIdByCalendarEventId = async (calendarEventId: stri
         .then((events) => events[0]?.bookingId);
 };
 
+// BookingCalendarEvent has no unique constraint on (bookingId, calendarEventId) since existing data may already
+// contain duplicates, so duplicates are dropped here before saving.
+const uniqueByCalendarEventId = <T extends { calendarEventId: string }>(calendarEvents: T[]): T[] =>
+    calendarEvents.filter(
+        (event, index) => calendarEvents.findIndex((x) => x.calendarEventId === event.calendarEventId) === index,
+    );
+
 export const updateBooking = async (
     id: number,
     booking: Partial<BookingObjectionModel>,
@@ -374,7 +381,7 @@ export const updateBooking = async (
             toAdd: bookingCalendarEventToAdd,
             toDelete: bookingCalendarEventToDelete,
             toUpdate: bookingCalendarEventToUpdate,
-        } = compareLists(booking.calendarEvents, existingDatabaseModel?.calendarEvents);
+        } = compareLists(uniqueByCalendarEventId(booking.calendarEvents), existingDatabaseModel?.calendarEvents);
 
         bookingCalendarEventToAdd.map(async (x) => {
             await BookingObjectionModel.relatedQuery('calendarEvents')
@@ -417,7 +424,7 @@ export const insertBooking = async (booking: BookingObjectionModel): Promise<Boo
     }
 
     if (calendarEvents && calendarEvents.length > 0) {
-        for (const event of calendarEvents) {
+        for (const event of uniqueByCalendarEventId(calendarEvents)) {
             await BookingObjectionModel.relatedQuery('calendarEvents')
                 .for(insertedBooking.id)
                 .insert(withCreatedDate(removeIdAndDates(event)));

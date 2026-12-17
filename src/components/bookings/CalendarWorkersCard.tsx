@@ -125,7 +125,12 @@ const CalendarWorkersCard: React.FC<Props> = ({ bookingId, calendarEventIds, onS
                 <SelectCalendarEventModal
                     show={showSelectCalendarEventModal}
                     hide={() => setShowSelectCalendarEventModal(false)}
-                    onSubmit={(calendarEventId) => onSubmit([...calendarEventIds, calendarEventId])}
+                    onSubmit={(calendarEventId) => {
+                        if (!calendarEventIds.includes(calendarEventId)) {
+                            onSubmit([...calendarEventIds, calendarEventId]);
+                        }
+                    }}
+                    linkedCalendarEventIds={calendarEventIds}
                 />
             ) : null}
         </>
@@ -234,6 +239,7 @@ type SelectCalendarEventModalProps = {
     hide: () => void;
     onSubmit: (calendarEventId: string) => void;
     value?: string;
+    linkedCalendarEventIds?: string[];
 };
 
 const SelectCalendarEventModal: React.FC<SelectCalendarEventModalProps> = ({
@@ -241,6 +247,7 @@ const SelectCalendarEventModal: React.FC<SelectCalendarEventModalProps> = ({
     hide,
     onSubmit,
     value,
+    linkedCalendarEventIds = [],
 }: SelectCalendarEventModalProps) => {
     const [selectedCalendarEvent, setSelectedCalendarEvent] = useState<string>(value ?? '');
 
@@ -311,11 +318,15 @@ const SelectCalendarEventModal: React.FC<SelectCalendarEventModalProps> = ({
                     ) : null}
                     <option value="">Välj kalenderevent nedan</option>
                     <hr />
-                    {bookingsCalendarList.map((x) => (
-                        <option key={x.id} value={x.key}>
-                            {x.label}
-                        </option>
-                    ))}
+                    {bookingsCalendarList.map((x) => {
+                        const isLinked = linkedCalendarEventIds.includes(x.key);
+                        return (
+                            <option key={x.id} value={x.key} disabled={isLinked}>
+                                {x.label}
+                                {isLinked ? ' – redan kopplat' : ''}
+                            </option>
+                        );
+                    })}
                 </Form.Select>
                 <Form.Text className="text-muted">
                     <a
