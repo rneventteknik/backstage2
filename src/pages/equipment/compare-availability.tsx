@@ -16,7 +16,7 @@ import {
     IEquipmentTagObjectionModel,
 } from '../../models/objection-models';
 import { useNotifications } from '../../lib/useNotifications';
-import { addDays, formatDateForForm, toDatetimeOrUndefined } from '../../lib/datetimeUtils';
+import { addDays, formatDateForForm, parseDatetimeOrUndefined, startOfDay } from '../../lib/datetimeUtils';
 import TableStyleLink from '../../components/utils/TableStyleLink';
 import { KeyValue } from '../../models/interfaces/KeyValue';
 import { useRouter } from 'next/router';
@@ -27,8 +27,7 @@ type Props = { user: CurrentUserInfo; globalSettings: KeyValue[] };
 const pageTitle = 'Jämför tillgänglighet';
 
 const CompareAvailabilityPage: React.FC<Props> = ({ user: currentUser, globalSettings }: Props) => {
-    const defaultDate = new Date();
-    defaultDate.setHours(0, 0, 0, 0);
+    const defaultDate = startOfDay(new Date());
 
     const [equipment, setEquipment] = useState<Equipment[]>([]);
     const [primaryEquipment, setPrimaryEquipment] = useState<Equipment | null>(null);
@@ -145,7 +144,7 @@ const CompareAvailabilityPage: React.FC<Props> = ({ user: currentUser, globalSet
                             type="date"
                             defaultValue={formatDateForForm(defaultDate)}
                             onChange={(e) => {
-                                const newDate = toDatetimeOrUndefined(e.target.value);
+                                const newDate = parseDatetimeOrUndefined(e.target.value);
                                 if (newDate) {
                                     setSelectedDate(newDate);
                                 }

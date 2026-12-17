@@ -20,7 +20,7 @@ import { Col, Form, Row } from 'react-bootstrap';
 import { Status } from '../models/enums/Status';
 import TableStyleLink from '../components/utils/TableStyleLink';
 import RentalStatusTag from './utils/RentalStatusTag';
-import { formatDateForForm, getBookingDateHeadingValue } from '../lib/datetimeUtils';
+import { formatDateForForm, getBookingDateHeadingValue, parseDatetime } from '../lib/datetimeUtils';
 import { filterBookings } from '../lib/bookingFilters';
 import AdvancedFilters from './AdvancedFilters';
 import BookingStatusTag from './utils/BookingStatusTag';
@@ -150,11 +150,11 @@ const LargeBookingTable: React.FC<Props> = ({ bookings, tableSettingsOverride, s
     };
 
     const handleChangeStartDate = (event: ChangeEvent<HTMLInputElement>) => {
-        setStartDate(new Date(event.target.value));
+        setStartDate(parseDatetime(event.target.value));
     };
 
     const handleChangeEndDate = (event: ChangeEvent<HTMLInputElement>) => {
-        setEndDate(new Date(event.target.value));
+        setEndDate(parseDatetime(event.target.value));
     };
 
     // Filter list. Note that the free text filter are handled by the table and not here.

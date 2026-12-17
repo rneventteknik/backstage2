@@ -8,6 +8,7 @@ import { CurrentUserInfo } from '../../../models/misc/CurrentUserInfo';
 import TimeReportModal from './TimeReportModal';
 import currency from 'currency.js';
 import { addTimeReportApiCall } from '../../../lib/equipmentListUtils';
+import { fromDateParts, getDateParts } from '../../../lib/datetimeUtils';
 
 type Props = {
     booking: BookingViewModel;
@@ -44,8 +45,8 @@ const TimeReportAddButton: React.FC<Props & React.ComponentProps<typeof Button>>
         <>
             <Button
                 onClick={() => {
-                    const currentDateRounded = new Date();
-                    currentDateRounded.setMinutes(0, 0, 0);
+                    const now = getDateParts(new Date());
+                    const currentDateRounded = fromDateParts(now.year, now.month, now.day, now.hour);
                     setTimeReport({
                         startDatetime: booking.usageStartDatetime ?? currentDateRounded,
                         endDatetime: booking.usageEndDatetime ?? currentDateRounded,
