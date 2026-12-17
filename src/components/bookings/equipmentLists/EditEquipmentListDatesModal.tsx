@@ -57,7 +57,9 @@ const EditEquipmentListDatesModal: React.FC<Props> = ({
                 .then((calenderResults) =>
                     calenderResults.map((calenderResult) => ({
                         ...calenderResult,
-                        key: parseDatetime(calenderResult.start ?? '').getTime().toString(),
+                        key: parseDatetime(calenderResult.start ?? '')
+                            .getTime()
+                            .toString(),
                         label: `${formatDatetime(parseDatetime(calenderResult.start ?? ''))} - ${calenderResult.name}`,
                     })),
                 ),
