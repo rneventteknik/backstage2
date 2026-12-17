@@ -45,9 +45,8 @@ export const searchBookings = async (searchString: string, count: number): Promi
         .limit(count);
 };
 
-// Loads only what MCP search results and their filters need. The booking dates are derived from the equipment lists'
-// own dates, so their entries are not needed.
-// All bookings, or only the given ids, with the owner and the equipment lists without their rows.
+// All bookings, or only the given ids, with the owner and the equipment lists without their rows. That is all MCP
+// summaries need: the booking dates are derived from the equipment lists' own dates.
 export const fetchBookingSummariesForMcp = async (ids?: number[]): Promise<BookingObjectionModel[]> => {
     ensureDatabaseIsInitialized();
 
