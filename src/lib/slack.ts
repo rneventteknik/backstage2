@@ -38,6 +38,20 @@ export const startDmGroupWithUsers = async (userSlackIds: string[]): Promise<str
     }
 };
 
+// Best effort: Slack may not allow renaming group DMs (depends on conversation type and token scopes),
+// so failures are logged and never block the booking flow.
+export const renameConversation = async (channelId: string, name: string): Promise<void> => {
+    try {
+        const client = new WebClient(process.env.SLACK_BOT_TOKEN);
+        const response = await client.conversations.rename({ channel: channelId, name });
+        if (!response?.ok) {
+            console.warn('Failed to rename Slack conversation', response?.error);
+        }
+    } catch (error) {
+        console.warn('Failed to rename Slack conversation', error);
+    }
+};
+
 export const startChannelIfNotExists = async (channelName: string): Promise<string> => {
     try {
         const client = new WebClient(process.env.SLACK_BOT_TOKEN);
@@ -215,6 +229,9 @@ export const sendMessageToUsersForBooking = async (
         await sendSlackMessage(formattedMessage, channelId);
     } else {
         const channelId = await startDmGroupWithUsers(uniqueUserSlackIds);
+        if (uniqueUserSlackIds.length > 1) {
+            await renameConversation(channelId, getChannelNameForBooking(bookingViewModel));
+        }
         await sendSlackMessage(formattedMessage, channelId);
     }
 };
