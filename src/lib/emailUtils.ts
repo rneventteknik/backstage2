@@ -1,6 +1,7 @@
 import { gmail_v1, google } from 'googleapis';
 import { EmailThreadResult, EmailMessageResult, EmailAttachment } from '../models/misc/EmailThreadResult';
 import { fetchGmailTokenSetting } from './db-access/setting';
+import { logger } from './logger';
 
 interface EmailHeaders {
     subject?: string;
@@ -18,7 +19,7 @@ const getEmailClient = async () => {
     const refreshToken = dbSetting?.value || process.env.GMAIL_REFRESH_TOKEN;
 
     if (!clientId || !clientSecret || !refreshToken) {
-        console.error(
+        logger.error(
             'Missing Gmail credentials. Please set GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET and GMAIL_REFRESH_TOKEN',
         );
         return null;

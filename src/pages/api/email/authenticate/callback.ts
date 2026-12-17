@@ -1,6 +1,7 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import { google } from 'googleapis';
 import { upsertSetting } from '../../../../lib/db-access/setting';
+import { logger } from '../../../../lib/logger';
 
 const handler = async (req: NextApiRequest, res: NextApiResponse) => {
     if (req.method !== 'GET') {
@@ -54,7 +55,7 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
             message: 'Authentication successful. Refresh token has been saved to the database.',
         });
     } catch (error) {
-        console.error('Error during authentication:', error);
+        logger.error('Gmail authentication callback failed', { err: error });
         res.status(500).json({
             statusCode: 500,
             message: 'Error during authentication',

@@ -2,6 +2,7 @@ import { NextApiRequest, NextApiResponse } from 'next';
 import { google } from 'googleapis';
 import { withSessionContext } from '../../../../lib/sessionContext';
 import { Role } from '../../../../models/enums/Role';
+import { logger } from '../../../../lib/logger';
 
 const handler = async (req: NextApiRequest, res: NextApiResponse) => {
     if (req.method !== 'GET') {
@@ -36,7 +37,7 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
         // Redirect to Google's OAuth consent screen
         res.redirect(authUrl);
     } catch (error) {
-        console.error('Error generating auth URL:', error);
+        logger.error('Failed to generate Gmail auth URL', { err: error });
         res.status(500).json({
             statusCode: 500,
             message: 'Error initiating authentication',
