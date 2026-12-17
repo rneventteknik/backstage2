@@ -242,7 +242,12 @@ const groupBySubject = (rows: RawRow[]) => {
     const rowsBySubject = new Map<number, RawRow[]>();
     rows.forEach((row) => {
         const subjectId = toNumber(row.subject_id);
-        rowsBySubject.set(subjectId, [...(rowsBySubject.get(subjectId) ?? []), row]);
+        const subjectRows = rowsBySubject.get(subjectId);
+        if (subjectRows) {
+            subjectRows.push(row);
+        } else {
+            rowsBySubject.set(subjectId, [row]);
+        }
     });
     return rowsBySubject;
 };
