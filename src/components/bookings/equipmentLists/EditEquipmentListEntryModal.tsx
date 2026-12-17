@@ -286,21 +286,20 @@ const EditEquipmentListEntryModal: React.FC<Props> = ({
                                 <em>{equipmentListEntryToEditViewModel.equipment.name}</em>.{' '}
                             </span>
                             {!readonly ? (
-                                <a
-                                    href="#"
-                                    className="text-danger"
-                                    onClick={(e) => {
-                                        e.preventDefault();
+                                <Button
+                                    variant="link"
+                                    className="p-0 align-baseline text-danger"
+                                    onClick={() =>
                                         setEquipmentListEntryToEditViewModel({
                                             ...equipmentListEntryToEditViewModel,
                                             equipment: null,
                                             equipmentId: null,
                                             equipmentPrice: null,
-                                        });
-                                    }}
+                                        })
+                                    }
                                 >
                                     Ta bort koppling
-                                </a>
+                                </Button>
                             ) : null}
                         </p>
                     ) : null}
