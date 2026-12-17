@@ -79,7 +79,7 @@ const EquipmentSearch: React.FC<Props> = ({
             headers: { 'Content-Type': 'application/json' },
         };
         fetch(
-            `/api/search/equipment?s=${searchString}&includePackages=${includePackages}&includeTags=${includeTags}`,
+            `/api/search/equipment?s=${encodeURIComponent(searchString)}&includePackages=${includePackages}&includeTags=${includeTags}`,
             request,
         )
             .then(getResponseContentOrError)

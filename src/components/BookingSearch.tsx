@@ -49,7 +49,7 @@ const EquipmentSearch: React.FC<Props> = ({ id, placeholder = '', onSelect, onFo
             method: 'GET',
             headers: { 'Content-Type': 'application/json' },
         };
-        fetch('/api/search/bookings?s=' + searchString, request)
+        fetch('/api/search/bookings?s=' + encodeURIComponent(searchString), request)
             .then(getResponseContentOrError)
             .then((data) => data as BookingsSearchResult)
             .then(convertSearchResultsForDisplay)
