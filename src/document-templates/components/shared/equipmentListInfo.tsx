@@ -1,12 +1,6 @@
 import { View, Text, StyleSheet } from '@react-pdf/renderer';
 import React from 'react';
-import {
-    allListsHaveSameEquipmentOutInDatetimes,
-    commonStyles,
-    formatEquipmentListEntryCountOrHours,
-    formatEquipmentListEntryPriceWithVAT,
-    getEquipmentOutInDisplayValues,
-} from '../../utils';
+import { commonStyles, formatEquipmentListEntryCountOrHours, formatEquipmentListEntryPriceWithVAT } from '../../utils';
 import { EquipmentList, EquipmentListEntry, EquipmentListHeading } from '../../../models/interfaces/EquipmentList';
 import {
     getPrice,
@@ -30,6 +24,7 @@ import { EquipmentListDateInfo } from './equipmentListDateInfo';
 import { getSortedList } from '../../../lib/sortUtils';
 import currency from 'currency.js';
 import { EquipmentListDiscountInfo } from './equipmentListDiscountInfo';
+import { EquipmentListOutInInfo } from './equipmentListOutInInfo';
 
 const styles = StyleSheet.create({
     ...commonStyles,
@@ -51,13 +46,7 @@ export const EquipmentListInfo: React.FC<Props> = ({
     showPrices,
     showEquipmentOutIn = false,
 }: Props) => {
-    const { t, locale } = useTextResources();
-
-    // When all lists share handout and return times they are shown once in the booking info instead.
-    const equipmentOutIn =
-        showEquipmentOutIn && !allListsHaveSameEquipmentOutInDatetimes(booking)
-            ? getEquipmentOutInDisplayValues(list, booking, locale)
-            : null;
+    const { t } = useTextResources();
 
     const wrapEntity = (entity: EquipmentListEntry | EquipmentListHeading, typeIdentifier: 'E' | 'H') => ({
         typeIdentifier,
@@ -75,20 +64,7 @@ export const EquipmentListInfo: React.FC<Props> = ({
             <View style={styles.marginBottom}>
                 <Text style={styles.heading}>{list.name}</Text>
                 <EquipmentListDateInfo list={list} booking={booking} />
-                {equipmentOutIn && (equipmentOutIn.equipmentOut || equipmentOutIn.equipmentIn) ? (
-                    <Text style={styles.italic}>
-                        {[
-                            equipmentOutIn.equipmentOut
-                                ? `${t('rental-agreement.equipment-out')}: ${equipmentOutIn.equipmentOut}`
-                                : null,
-                            equipmentOutIn.equipmentIn
-                                ? `${t('rental-agreement.equipment-in')}: ${equipmentOutIn.equipmentIn}`
-                                : null,
-                        ]
-                            .filter(Boolean)
-                            .join('   ')}
-                    </Text>
-                ) : null}
+                {showEquipmentOutIn ? <EquipmentListOutInInfo list={list} booking={booking} /> : null}
                 <EquipmentListDiscountInfo list={list} />
             </View>
 

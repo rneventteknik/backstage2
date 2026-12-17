@@ -43,7 +43,7 @@ export const PackingListDocument: React.FC<Props> = ({
                     }
                     globalSettings={globalSettings}
                 />
-                <BookingInfo booking={booking} />
+                <BookingInfo booking={booking} showEquipmentOutIn />
 
                 <MainContent>
                     <View style={styles.flexGrow}>
