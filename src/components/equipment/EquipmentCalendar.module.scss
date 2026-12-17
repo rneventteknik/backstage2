@@ -31,3 +31,15 @@
     max-width: 30%;
     min-width: 140px;
 }
+
+// The tooltip may be pushed on top of its own trigger to stay inside the viewport, so it must not take the
+// hover away from the trigger.
+.bookingsTooltip {
+    pointer-events: none;
+}
+
+// Bootstrap's 200px tooltip width wraps every booking name onto several lines, which makes days with many
+// bookings taller than the viewport.
+.bookingsTooltip :global(.tooltip-inner) {
+    max-width: min(350px, calc(100vw - 1rem));
+}
