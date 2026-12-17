@@ -2,9 +2,7 @@ import { Font, StyleSheet } from '@react-pdf/renderer';
 import {
     formatDate,
     formatDatetime,
-    getEquipmentInDatetime,
     getDisplayEndDatetime,
-    getEquipmentOutDatetime,
     getNumberOfDays,
     HasDatetimes,
     hasTimeValues,
@@ -150,15 +148,15 @@ export const allListsHaveSameDates = (booking: Booking) =>
             list.usageStartDatetime?.getTime() === booking.equipmentLists[0]?.usageStartDatetime?.getTime(),
     );
 
+// Only the custom equipment out/in times set on a list count here, not the usage dates they otherwise fall back to.
 export const allListsHaveSameEquipmentOutInDatetimes = (booking: Booking) =>
     booking.equipmentLists &&
     booking.equipmentLists.length > 0 &&
     booking.equipmentLists.every(
         (list) =>
             booking.equipmentLists &&
-            getEquipmentOutDatetime(list)?.getTime() ===
-                getEquipmentOutDatetime(booking.equipmentLists[0])?.getTime() &&
-            getEquipmentInDatetime(list)?.getTime() === getEquipmentInDatetime(booking.equipmentLists[0])?.getTime(),
+            list.equipmentOutDatetime?.getTime() === booking.equipmentLists[0]?.equipmentOutDatetime?.getTime() &&
+            list.equipmentInDatetime?.getTime() === booking.equipmentLists[0]?.equipmentInDatetime?.getTime(),
     );
 
 export const getEquipmentOutInDisplayValues = (
@@ -171,8 +169,10 @@ export const getEquipmentOutInDisplayValues = (
         withTimes ? formatDatetime(date, '-', locale) : formatDate(date, '-', locale);
 
     return {
-        equipmentOut: format(getEquipmentOutDatetime(list)),
-        equipmentIn: format(getDisplayEndDatetime(getEquipmentInDatetime(list), withTimes)),
+        equipmentOut: list.equipmentOutDatetime ? format(list.equipmentOutDatetime) : null,
+        equipmentIn: list.equipmentInDatetime
+            ? format(getDisplayEndDatetime(list.equipmentInDatetime, withTimes))
+            : null,
     };
 };
 

@@ -50,7 +50,7 @@ export const BookingInfo: React.FC<Props> = ({ booking, showEquipmentOutIn = fal
                         }
                     ></InfoItem>
                 ) : null}
-                {equipmentOutIn ? (
+                {equipmentOutIn?.equipmentOut ? (
                     <InfoItem title={t('rental-agreement.equipment-out')} content={equipmentOutIn.equipmentOut} />
                 ) : null}
             </Col>
@@ -70,7 +70,7 @@ export const BookingInfo: React.FC<Props> = ({ booking, showEquipmentOutIn = fal
                         )}`}
                     ></InfoItem>
                 ) : null}
-                {equipmentOutIn ? (
+                {equipmentOutIn?.equipmentIn ? (
                     <InfoItem title={t('rental-agreement.equipment-in')} content={equipmentOutIn.equipmentIn} />
                 ) : null}
             </Col>

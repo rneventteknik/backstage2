@@ -75,11 +75,18 @@ export const EquipmentListInfo: React.FC<Props> = ({
             <View style={styles.marginBottom}>
                 <Text style={styles.heading}>{list.name}</Text>
                 <EquipmentListDateInfo list={list} booking={booking} />
-                {equipmentOutIn ? (
+                {equipmentOutIn && (equipmentOutIn.equipmentOut || equipmentOutIn.equipmentIn) ? (
                     <Text style={styles.italic}>
-                        {t('rental-agreement.equipment-out')}: {equipmentOutIn.equipmentOut}
-                        {'   '}
-                        {t('rental-agreement.equipment-in')}: {equipmentOutIn.equipmentIn}
+                        {[
+                            equipmentOutIn.equipmentOut
+                                ? `${t('rental-agreement.equipment-out')}: ${equipmentOutIn.equipmentOut}`
+                                : null,
+                            equipmentOutIn.equipmentIn
+                                ? `${t('rental-agreement.equipment-in')}: ${equipmentOutIn.equipmentIn}`
+                                : null,
+                        ]
+                            .filter(Boolean)
+                            .join('   ')}
                     </Text>
                 ) : null}
                 <EquipmentListDiscountInfo list={list} />
